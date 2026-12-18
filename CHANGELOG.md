@@ -53,6 +53,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **SACI/PAAS**: Consulta externa com cancelamento por timeout e conferência do centro/publicação; backup local não é reutilizado para outro centro. Parser de horários aceita múltiplos blocos e o sufixo de vigência SIGAA, preservando a rejeição de tokens desconhecidos e horários parcialmente inválidos.
 
 ### Fixed
+- **Recomendação para avançar no curso**: Compara dependências diretas e indiretas ainda pendentes, priorizando obrigatórias e contando cada disciplina uma vez. Separa alcance potencial de liberação imediata, desconsidera caminhos já atendidos e requisitos desconhecidos/cíclicos, sem reordenar prioridades manuais.
 - **Ações na grade com dados SIGAA**: Status importados identificam sua origem no detalhe e direcionam à atualização acadêmica, sem oferecer remoção manual sem efeito. Ações em lote informam quando o SIGAA determina o status, evitando confirmação falsa de salvamento.
 - **Nova tentativa de conexão SIGAA**: Campos e consentimento permanecem somente no formulário aberto após falhas, sem persistência no navegador. Nova tentativa reautentica; sucesso, cancelamento e saída limpam as credenciais, inclusive em ações sensíveis.
 - **Falha de autenticação SIGAA**: A mensagem informa que CAPTCHA ou outra verificação também podem impedir o login, sem atribuir toda rejeição a usuário ou senha incorretos.

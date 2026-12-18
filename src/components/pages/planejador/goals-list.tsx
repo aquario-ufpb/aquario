@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   DndContext,
   KeyboardSensor,
@@ -21,6 +21,7 @@ import { GripVertical, ArrowUp, ArrowDown, X, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { checkRequirement, describeRequirement } from "@/lib/shared/planner/requirements";
+import { rankProgressRecommendations } from "@/lib/shared/planner/recommendations";
 import type { PlannerGoal } from "@/lib/shared/planner/types";
 
 function PriorityRow({
@@ -143,14 +144,17 @@ export function GoalsList({
   const candidates = visiblePending.filter(goal =>
     `${goal.code} ${goal.name}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())
   );
-  const recommendation = visiblePending
-    .filter(
-      goal =>
-        goal.priority !== "exclude" &&
-        goal.unlocks > 0 &&
-        checkRequirement(goal.prerequisite, new Set(completedCodes)) === "met"
-    )
-    .sort((a, b) => b.unlocks - a.unlocks)[0];
+  const completedKey = completedCodes.join(",");
+  const recommendationCodes = visiblePending.map(goal => goal.code).join(",");
+  const recommendation = useMemo(
+    () =>
+      rankProgressRecommendations(
+        goals,
+        completedKey.split(",").filter(Boolean),
+        recommendationCodes.split(",")
+      )[0],
+    [goals, completedKey, recommendationCodes]
+  );
   const move = (from: number, to: number) =>
     onOrder(
       arrayMove(
@@ -251,16 +255,20 @@ export function GoalsList({
         <div className="flex items-center gap-3 rounded-md bg-muted/40 p-3">
           <p className="min-w-0 flex-1 text-xs">
             <strong>
-              Para avançar no curso: {recommendation.name} ({recommendation.code}).
+              Para avançar no curso: {recommendation.goal.name} ({recommendation.goal.code}).
             </strong>{" "}
-            É pré-requisito listado de {recommendation.unlocks} disciplinas no currículo disponível.
-            Outros requisitos também podem ser necessários.
+            Abre caminho para {recommendation.total}{" "}
+            {recommendation.total === 1 ? "disciplina pendente" : "disciplinas pendentes"},
+            incluindo dependências indiretas. Obrigatórias: {recommendation.required}.
+            Pré-requisitos atendidos após aprovação: {recommendation.immediate}. As demais ainda
+            podem exigir outras cadeiras. Considera os requisitos conhecidos, sem prever oferta
+            futura.
           </p>
           <Button
             size="sm"
             variant="outline"
-            aria-label={`Priorizar ${recommendation.name}`}
-            onClick={() => onPriority(recommendation.code, "high")}
+            aria-label={`Priorizar ${recommendation.goal.name}`}
+            onClick={() => onPriority(recommendation.goal.code, "high")}
           >
             Priorizar
           </Button>

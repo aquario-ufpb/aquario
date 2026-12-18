@@ -193,6 +193,13 @@ function PlannerWorkspace() {
     () => simulateApprovals(goals, assumePassed ? academic.enrolledCodes : []),
     [goals, assumePassed, academic.enrolledCodes]
   );
+  const priorityGoals = useMemo(
+    () =>
+      simulation.goals.filter(
+        goal => draft.settings.includeOptional || goal.curricularRequired !== false
+      ),
+    [simulation.goals, draft.settings.includeOptional]
+  );
   const activePriorityOrder = draft.priorityOrder.filter(code =>
     simulation.goals.some(
       goal =>
@@ -1331,9 +1338,7 @@ function PlannerWorkspace() {
                     ],
                   }))
                 }
-                goals={simulation.goals.filter(
-                  goal => draft.settings.includeOptional || goal.curricularRequired !== false
-                )}
+                goals={priorityGoals}
                 completedCodes={
                   assumePassed
                     ? [...academic.completedCodes, ...simulation.assumedPassedCodes]

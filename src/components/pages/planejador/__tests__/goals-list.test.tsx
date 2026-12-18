@@ -53,3 +53,22 @@ it("expands and collapses candidates without removing selected priorities", () =
   ).toHaveTextContent("Disciplina COURSE1");
   expect(screen.getByLabelText("Buscar disciplinas pendentes")).toHaveFocus();
 });
+
+it("recommends indirect progress without reordering manual priorities", () => {
+  const make = (code: string, prerequisite: string | null = null) => ({
+    ...goal(code, 1),
+    prerequisite: prerequisite ? { kind: "code" as const, code: prerequisite } : null,
+  });
+  const goals = [
+    { ...make("E2"), unlocks: 2 },
+    make("S1"),
+    make("E3", "E2"),
+    make("E4", "E2"),
+    make("S2", "S1"),
+    make("S3", "S2"),
+    make("S4", "S3"),
+  ];
+  render(<GoalsList {...props} goals={goals} order={[]} />);
+  expect(screen.getByText(/Para avançar no curso:/)).toHaveTextContent("Disciplina S1");
+  expect(screen.getByText(/Abre caminho para/)).toHaveTextContent("3 disciplinas pendentes");
+});
