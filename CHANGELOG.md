@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- O planejador busca automaticamente no SIGAA currículos ausentes no catálogo local pelo curso, campus e código exato, incluindo optativas do nível 0. A estrutura pública é compartilhada em cache por 24 horas e complementa os dados acadêmicos sem presumir requisitos ou equivalências ausentes.
+
 ### Fixed
 
 - As contas descartáveis dos testes E2E usam senha aleatória por execução, sem senha fixa no código.

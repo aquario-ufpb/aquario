@@ -148,12 +148,22 @@ function PlannerWorkspace() {
     retry: false,
   });
   const curriculumCode = snapshot ? normalizeCurriculumCode(snapshot.curriculum.code) : null;
+  const identifiedCourse = matchPublicCourse(
+    courses.data?.courses ?? [],
+    snapshot?.identity.sourceCourse,
+    user?.curso.nome
+  );
+  const curriculumCourse =
+    identifiedCourse ?? courses.data?.courses.find(course => course.id === draft.courseId);
   const grade = useQuery({
-    queryKey: ["planner", "grade", user?.curso.id, curriculumCode],
+    queryKey: ["planner", "grade", user?.curso.id, curriculumCode, curriculumCourse?.id],
     queryFn: async () => {
       const params = new URLSearchParams({ cursoId: user?.curso.id ?? "" });
       if (curriculumCode) {
         params.set("codigo", curriculumCode);
+        if (curriculumCourse) {
+          params.set("sigaaCourseId", curriculumCourse.id);
+        }
       }
       const response = await apiClient(`/curriculos/grade?${params}`);
       if (response.status === 404) {
@@ -212,11 +222,6 @@ function PlannerWorkspace() {
     solver.invalidate();
     setDraft(change);
   };
-  const identifiedCourse = matchPublicCourse(
-    courses.data?.courses ?? [],
-    snapshot?.identity.sourceCourse,
-    user?.curso.nome
-  );
   useEffect(() => {
     if (!snapshot || initializedSemester.current) {
       return;
@@ -822,7 +827,24 @@ function PlannerWorkspace() {
           {curriculumCode
             ? `O currículo ${curriculumCode} ainda não está no catálogo local.`
             : "Seu curso ainda não tem um currículo no catálogo local."}{" "}
-          O planejador usa os dados acadêmicos disponíveis; equivalências locais ficam a verificar.
+          {curriculumCourse
+            ? "A estrutura também não foi encontrada na consulta pública do SIGAA."
+            : "Confirme o curso e campus abaixo para buscar a estrutura no SIGAA."}{" "}
+          O planejador usa os dados acadêmicos disponíveis; requisitos ausentes ficam a verificar.
+        </p>
+      )}
+      {grade.data?.source === "SIGAA" && (
+        <p className="rounded-md border bg-muted/40 p-3 text-sm">
+          Currículo {grade.data.curriculoCodigo} carregado automaticamente do SIGAA, incluindo
+          optativas. Requisitos e equivalências ausentes na sincronização continuam a verificar.{" "}
+          <a
+            href={grade.data.sourceUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline"
+          >
+            Ver estrutura oficial
+          </a>
         </p>
       )}
       <Card className="rounded-xl shadow-none">

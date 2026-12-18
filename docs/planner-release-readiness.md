@@ -8,6 +8,7 @@ Revisão de 17/12/2026 sobre a `main` em `8f9206e`, usando PostgreSQL descartáv
 - Leitores simultâneos do mesmo curso compartilham também a leitura inicial do banco. A regressão simula mil leitores do mesmo curso e cem outros cursos em cache enquanto a fila do portal está cheia.
 - Consultas autenticadas têm orçamento de 40 requisições/minuto por sujeito de token verificado, evitando que alunos da mesma rede disputem o orçamento do IP. Visitantes e tokens inválidos permanecem no orçamento por IP. Atualizações forçadas continuam exigindo conta existente e limite de três por minuto.
 - Todas as optativas pendentes do nível 0 continuam incluídas na busca. Ocultar a lista ou desmarcar sua inclusão nas combinações não remove ofertas carregadas.
+- Currículos ausentes no catálogo local são buscados pelo curso/campus e código exato no SIGAA. A estrutura pública usa cache de 24 horas, compartilha consultas simultâneas e limita quatro buscas distintas por processo. Não consulta cada componente individualmente nem presume pré-requisitos/equivalências omitidos pelo portal público.
 - O cálculo continua em Web Worker, com limite de nós/tempo, cancelamento e possibilidade de usar dados parciais enquanto a consulta prossegue.
 - O onboarding consulta SACI apenas quando a etapa de turmas precisa da oferta; etapas já concluídas permanecem visíveis. O semestre é extraído da descrição publicada, sem exigir que o texto inteiro seja apenas o número do período.
 - Listas longas da análise de bloqueios mostram cinco itens inicialmente, com expansão e recolhimento. A grade curricular por período continua mostrando todas as disciplinas.
@@ -16,7 +17,8 @@ Revisão de 17/12/2026 sobre a `main` em `8f9206e`, usando PostgreSQL descartáv
 
 ## Verificações
 
-- Jest: 1.006 testes em 121 suítes. Vitest: persistência SIGAA, isolamento de salas, orçamento distribuído, onboarding e regressões de ofertas/optativas; dois casos permanecem explicitamente ignorados.
+- Jest: 1.039 testes em 125 suítes na verificação de 18/12/2026. Vitest: persistência SIGAA, isolamento de salas, orçamento distribuído, onboarding e regressões de ofertas/optativas; dois casos permanecem explicitamente ignorados.
+- Currículo público 692006 de Ciência da Computação em Rio Tinto: endpoint local HTTP 200, 86 componentes, 40 optativas e 31 componentes no nível 0. Navegador confirmou o carregamento automático e o link oficial sem exceções JavaScript; nessa interação, apenas o histórico acadêmico e a oferta foram controlados. A estrutura curricular foi lida pela API real e pelo cache local.
 - Lint, formatação, TypeScript, migrations e build de produção.
 - Quatro testes Playwright existentes de análise de bloqueios passaram no build de produção com conta de teste verificada. Navegador em 1280 e 390 pixels: planejador, mapa curricular e calendário; ausência de rolagem horizontal na página e de exceções JavaScript.
 - Fluxo adicional no navegador: comparação condicional explícita com dados acadêmicos incompletos, cálculo em Worker, expansão/recolhimento de bloqueios, popover de fixação, recálculo, download PNG e salvar/carregar cenário. Alterar disponibilidade não repete a consulta de ofertas. SACI é consultado somente nas duas visitas ao calendário da sequência validada.

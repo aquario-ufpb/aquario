@@ -18,6 +18,8 @@ export type GradeDisciplinaNode = {
 };
 
 export type GradeCurricularResponse = {
+  source?: "SIGAA";
+  sourceUrl?: string;
   curriculoId: string;
   curriculoCodigo: string;
   cursoId: string;
