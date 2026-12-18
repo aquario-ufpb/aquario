@@ -1,6 +1,10 @@
 import { load } from "cheerio";
 import { normalizeCurriculumCode } from "@/lib/shared/sigaa/curriculum-code";
-import type { GradeCurricularResponse, GradeDisciplinaNode } from "@/lib/shared/types";
+import type {
+  GradeCurricularResponse,
+  GradeDisciplinaNode,
+  PublicCurriculum,
+} from "@/lib/shared/types/curriculo.types";
 import type { PublicCourse } from "@/lib/shared/planner/types";
 
 const clean = (value: string) => value.replace(/\s+/g, " ").trim();
@@ -12,16 +16,24 @@ const normalize = (value: string) =>
 
 /** Discover the public report id without evaluating SIGAA's inline JavaScript. */
 export function findPublicCurriculumId(html: string, code: string): string | null {
+  const matches = parsePublicCurricula(html).filter(item => item.code === code);
+  if (matches.length > 1) {
+    throw new Error("SIGAA_CURRICULUM_AMBIGUOUS");
+  }
+  return matches[0]?.id ?? null;
+}
+
+export function parsePublicCurricula(html: string): PublicCurriculum[] {
   const $ = load(html);
   $("script, style").remove();
   if (!$("table.listagem").length) {
     throw new Error("SIGAA_CURRICULA_LAYOUT_CHANGED");
   }
-  const ids = new Set<string>();
+  const curricula = new Map<string, PublicCurriculum>();
   $("tr").each((_index, row) => {
     const label = clean($(row).children("td").first().text());
     const match = label.match(/^Detalhes da Estrutura Curricular\s+([^,]+),/);
-    if (!match || normalizeCurriculumCode(match[1]) !== code) {
+    if (!match) {
       return;
     }
     const action = $(row).find('a[title="Relatório da Estrutura Curricular"]').attr("onclick");
@@ -29,12 +41,17 @@ export function findPublicCurriculumId(html: string, code: string): string | nul
     if (!id) {
       throw new Error("SIGAA_CURRICULUM_LINK_CHANGED");
     }
-    ids.add(id);
+    const year = label.match(/Criado em\s+(\d{4})/i)?.[1];
+    curricula.set(id, {
+      id,
+      code: normalizeCurriculumCode(match[1]),
+      year: year ? Number(year) : null,
+      label,
+    });
   });
-  if (ids.size > 1) {
-    throw new Error("SIGAA_CURRICULUM_AMBIGUOUS");
-  }
-  return [...ids][0] ?? null;
+  return [...curricula.values()].sort(
+    (a, b) => (b.year ?? 0) - (a.year ?? 0) || a.code.localeCompare(b.code)
+  );
 }
 
 export function parsePublicCurriculum(
@@ -98,6 +115,7 @@ export function parsePublicCurriculum(
       modalidade: course.modality,
       ementa: null,
       preRequisitos: [],
+      requisitosConhecidos: false,
       equivalencias: [],
     });
   });
@@ -111,6 +129,7 @@ export function parsePublicCurriculum(
     cursoNome: `${course.name} · ${course.campus}`,
     disciplinas: [...disciplines.values()],
     source: "SIGAA",
+    publicCourseId: course.id,
     sourceUrl: `https://sigaa.ufpb.br/sigaa/link/public/curso/curriculo/${reportId}`,
   };
 }

@@ -164,6 +164,11 @@ export function DisciplineDetailDialog({
           {current.preRequisitos.length > 0 && (
             <div>
               <h4 className="text-sm font-semibold mb-1">Pré-requisitos</h4>
+              {current.preRequisitoExpressao && (
+                <p className="mb-2 text-sm text-muted-foreground">
+                  {current.preRequisitoExpressao}
+                </p>
+              )}
               <div className="flex flex-wrap gap-1">
                 {current.preRequisitos.map(code => {
                   const exists = allDisciplines.some(d => d.codigo === code);
@@ -180,6 +185,17 @@ export function DisciplineDetailDialog({
                 })}
               </div>
             </div>
+          )}
+          {current.requisitosConhecidos === false && (
+            <p className="text-sm text-muted-foreground">
+              Pré-requisitos a verificar no SIGAA.
+              {current.preRequisitoExpressao ? ` ${current.preRequisitoExpressao}` : ""}
+            </p>
+          )}
+          {current.coRequisitoExpressao && (
+            <p className="text-sm text-muted-foreground">
+              Co-requisitos: {current.coRequisitoExpressao}
+            </p>
           )}
 
           {current.equivalencias.length > 0 && (

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Grades e fluxogramas permitem buscar todos os cursos públicos do SIGAA por nome/campus e escolher currículos atuais ou históricos, sem cadastro local prévio. O código importado identifica automaticamente campi homônimos quando há uma única correspondência; estruturas e índices usam cache de 24 horas. Relações importadas preservam regras E/OU e dados ausentes ficam a verificar.
 - O planejador busca automaticamente no SIGAA currículos ausentes no catálogo local pelo curso, campus e código exato, incluindo optativas do nível 0. A estrutura pública é compartilhada em cache por 24 horas e complementa os dados acadêmicos sem presumir requisitos ou equivalências ausentes.
 
 ### Fixed

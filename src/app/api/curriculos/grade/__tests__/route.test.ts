@@ -1,13 +1,17 @@
 /** @jest-environment node */
 import { GET } from "../route";
 import { getContainer } from "@/lib/server/container";
-import { getPublicSigaaCurriculum } from "@/lib/server/services/planner/sigaa-curriculum";
+import {
+  getPublicSigaaCurriculum,
+  resolvePublicSigaaCurriculum,
+} from "@/lib/server/services/planner/sigaa-curriculum";
 import { offeringRequestPolicy } from "@/lib/server/services/planner/offering-request-policy";
 import { NextResponse } from "next/server";
 
 jest.mock("@/lib/server/container", () => ({ getContainer: jest.fn() }));
 jest.mock("@/lib/server/services/planner/sigaa-curriculum", () => ({
   getPublicSigaaCurriculum: jest.fn(),
+  resolvePublicSigaaCurriculum: jest.fn(),
 }));
 jest.mock("@/lib/server/services/planner/offering-request-policy", () => ({
   offeringRequestPolicy: jest.fn(),
@@ -68,4 +72,24 @@ it("enforces the public request budget before falling back to SIGAA", async () =
   jest.mocked(offeringRequestPolicy).mockResolvedValue({ response, refresh: false });
   expect(await GET(request())).toBe(response);
   expect(getPublicSigaaCurriculum).not.toHaveBeenCalled();
+});
+
+it("resolves an ambiguous course name using the imported curriculum code", async () => {
+  jest
+    .mocked(resolvePublicSigaaCurriculum)
+    .mockResolvedValue({ ...grade, publicCourseId: "1626786" });
+  const response = await GET(
+    request("cursoId=local&codigo=692006&sigaaCourseName=Ci%C3%AAncia%20da%20Computa%C3%A7%C3%A3o")
+  );
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ publicCourseId: "1626786" });
+  expect(resolvePublicSigaaCurriculum).toHaveBeenCalledWith("692006", "Ciência da Computação");
+});
+it("serves public curriculum browsing without a local course id", async () => {
+  expect((await GET(request("codigo=692006&sigaaCourseId=1626786"))).status).toBe(200);
+  expect(local).not.toHaveBeenCalled();
+});
+it("accepts official slash-separated curriculum codes without interpreting them as paths", async () => {
+  expect((await GET(request("codigo=49%2F012008&sigaaCourseId=1626786"))).status).toBe(200);
+  expect(getPublicSigaaCurriculum).toHaveBeenCalledWith("1626786", "49/012008");
 });

@@ -1,14 +1,7 @@
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import type { Curso } from "@/lib/shared/types";
+import { CoursePicker } from "@/components/shared/course-picker";
 
 type CursoSelectorProps = {
-  cursos: Curso[];
+  cursos: { id: string; nome: string; campus?: string; modalidade?: string }[];
   selectedCursoId: string | null;
   onSelect: (cursoId: string) => void;
   isLoading: boolean;
@@ -22,21 +15,24 @@ export function CursoSelector({
 }: CursoSelectorProps) {
   return (
     <div className="mb-6">
-      <Select value={selectedCursoId ?? undefined} onValueChange={onSelect} disabled={isLoading}>
-        <SelectTrigger
-          aria-label="Curso da grade curricular"
-          className="w-full max-w-sm bg-white dark:bg-white/5 border-slate-200 dark:border-white/20"
-        >
-          <SelectValue placeholder={isLoading ? "Carregando cursos..." : "Selecione um curso"} />
-        </SelectTrigger>
-        <SelectContent>
-          {cursos.map(curso => (
-            <SelectItem key={curso.id} value={curso.id}>
-              {curso.nome}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <div className="max-w-xl">
+        <CoursePicker
+          label="Curso da grade curricular"
+          value={selectedCursoId ?? ""}
+          onChange={onSelect}
+          courses={cursos.map(curso => ({
+            id: curso.id,
+            name: curso.nome,
+            campus: curso.campus ?? "",
+            modality: curso.modalidade ?? "",
+          }))}
+        />
+      </div>
+      {isLoading && (
+        <p role="status" className="mt-1 text-xs text-muted-foreground">
+          Carregando cursos…
+        </p>
+      )}
     </div>
   );
 }

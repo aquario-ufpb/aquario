@@ -148,21 +148,30 @@ function PlannerWorkspace() {
     retry: false,
   });
   const curriculumCode = snapshot ? normalizeCurriculumCode(snapshot.curriculum.code) : null;
-  const identifiedCourse = matchPublicCourse(
+  const profileCourse = matchPublicCourse(
     courses.data?.courses ?? [],
     snapshot?.identity.sourceCourse,
     user?.curso.nome
   );
-  const curriculumCourse =
-    identifiedCourse ?? courses.data?.courses.find(course => course.id === draft.courseId);
+  const curriculumCourse = profileCourse;
+  const curriculumCourseName = snapshot?.identity.sourceCourse || user?.curso.nome;
   const grade = useQuery({
-    queryKey: ["planner", "grade", user?.curso.id, curriculumCode, curriculumCourse?.id],
+    queryKey: [
+      "planner",
+      "grade",
+      user?.curso.id,
+      curriculumCode,
+      curriculumCourse?.id,
+      curriculumCourseName,
+    ],
     queryFn: async () => {
       const params = new URLSearchParams({ cursoId: user?.curso.id ?? "" });
       if (curriculumCode) {
         params.set("codigo", curriculumCode);
         if (curriculumCourse) {
           params.set("sigaaCourseId", curriculumCourse.id);
+        } else if (curriculumCourseName) {
+          params.set("sigaaCourseName", curriculumCourseName);
         }
       }
       const response = await apiClient(`/curriculos/grade?${params}`);
@@ -178,6 +187,10 @@ function PlannerWorkspace() {
     retry: false,
     staleTime: 300000,
   });
+  const identifiedCourse =
+    profileCourse ??
+    courses.data?.courses.find(course => course.id === grade.data?.publicCourseId) ??
+    null;
   const academic = useMemo(
     () =>
       buildAcademicContext(
@@ -827,7 +840,7 @@ function PlannerWorkspace() {
           {curriculumCode
             ? `O currículo ${curriculumCode} ainda não está no catálogo local.`
             : "Seu curso ainda não tem um currículo no catálogo local."}{" "}
-          {curriculumCourse
+          {curriculumCourse || curriculumCourseName
             ? "A estrutura também não foi encontrada na consulta pública do SIGAA."
             : "Confirme o curso e campus abaixo para buscar a estrutura no SIGAA."}{" "}
           O planejador usa os dados acadêmicos disponíveis; requisitos ausentes ficam a verificar.

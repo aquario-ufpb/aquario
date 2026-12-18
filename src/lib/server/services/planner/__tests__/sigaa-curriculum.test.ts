@@ -2,12 +2,12 @@
 import { unstable_cache } from "next/cache";
 import { getPublicSigaaCurriculum } from "../sigaa-curriculum";
 import { getPublicSigaaCourses } from "../sigaa-offerings";
-import { findPublicCurriculumId, parsePublicCurriculum } from "../sigaa-curriculum-parser";
+import { parsePublicCurricula, parsePublicCurriculum } from "../sigaa-curriculum-parser";
 
 jest.mock("next/cache", () => ({ unstable_cache: jest.fn(fn => fn) }));
 jest.mock("../sigaa-offerings", () => ({ getPublicSigaaCourses: jest.fn() }));
 jest.mock("../sigaa-curriculum-parser", () => ({
-  findPublicCurriculumId: jest.fn(),
+  parsePublicCurricula: jest.fn(),
   parsePublicCurriculum: jest.fn(),
 }));
 const cacheConfiguration = jest.mocked(unstable_cache).mock.calls[0]?.[2];
@@ -31,7 +31,9 @@ beforeEach(() => {
   global.fetch = fetchPage;
   fetchPage.mockImplementation(() => Promise.resolve(new Response("public page", { status: 200 })));
   jest.mocked(getPublicSigaaCourses).mockResolvedValue([course]);
-  jest.mocked(findPublicCurriculumId).mockReturnValue("2537201");
+  jest
+    .mocked(parsePublicCurricula)
+    .mockReturnValue([{ id: "2537201", code: "692006", year: 2012, label: "692006" }]);
   jest.mocked(parsePublicCurriculum).mockReturnValue(grade);
 });
 afterAll(() => {
@@ -65,7 +67,7 @@ it("releases failed lookups so a subsequent request can retry", async () => {
   await expect(getPublicSigaaCurriculum(course.id, "692006")).resolves.toBe(grade);
 });
 it("does not fetch another curriculum when the exact code is absent", async () => {
-  jest.mocked(findPublicCurriculumId).mockReturnValue(null);
+  jest.mocked(parsePublicCurricula).mockReturnValue([]);
   await expect(getPublicSigaaCurriculum(course.id, "692006")).resolves.toBeNull();
   expect(fetchPage).toHaveBeenCalledTimes(1);
   expect(parsePublicCurriculum).not.toHaveBeenCalled();
@@ -83,4 +85,30 @@ it("bounds simultaneous distinct lookups and does not run a fifth query", async 
   expect(() => getPublicSigaaCurriculum(course.id, "5")).toThrow("SIGAA_CURRICULUM_BUSY");
   waiters.forEach(resolve => resolve([]));
   await Promise.all(requests);
+});
+
+it("resolves shared course names only when the exact curriculum identifies one campus", async () => {
+  const { resolvePublicSigaaCurriculum } = await import("../sigaa-curriculum");
+  jest
+    .mocked(getPublicSigaaCourses)
+    .mockResolvedValue([{ ...course, id: "1626669", campus: "João Pessoa" }, course]);
+  jest
+    .mocked(parsePublicCurricula)
+    .mockReturnValueOnce([{ id: "111", code: "001.112023", year: 2023, label: "JP" }])
+    .mockReturnValue([{ id: "2537201", code: "692006", year: 2012, label: "RT" }]);
+  expect(await resolvePublicSigaaCurriculum("692006", "Ciência da Computação")).toBe(grade);
+  expect(parsePublicCurriculum).toHaveBeenCalledWith(
+    expect.any(String),
+    course,
+    "692006",
+    "2537201"
+  );
+});
+it("does not choose a campus when both matching courses publish the code", async () => {
+  const { resolvePublicSigaaCurriculum } = await import("../sigaa-curriculum");
+  jest
+    .mocked(getPublicSigaaCourses)
+    .mockResolvedValue([{ ...course, id: "1626669", campus: "João Pessoa" }, course]);
+  expect(await resolvePublicSigaaCurriculum("692006", "Ciência da Computação")).toBeNull();
+  expect(parsePublicCurriculum).not.toHaveBeenCalled();
 });
