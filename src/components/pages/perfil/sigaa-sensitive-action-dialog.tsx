@@ -69,6 +69,7 @@ export function SigaaSensitiveActionDialog({
       const proof = await reauthenticateForSigaa(password);
       proofToken = proof.proofToken;
       await action(proofToken);
+      clearSensitiveForm(formRef.current);
       await onCompleted();
       trackEvent("sigaa_sensitive_action_succeeded", { action: actionName });
       onOpenChange(false);
@@ -79,7 +80,6 @@ export function SigaaSensitiveActionDialog({
       formData.delete("aquarioPassword");
       password = "";
       proofToken = "";
-      clearSensitiveForm(formRef.current);
       setIsPending(false);
     }
   };

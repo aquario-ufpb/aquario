@@ -71,3 +71,9 @@ npm run dev -- --port 3031
 `GET http://127.0.0.1:8000/health` deve retornar `status: "ok"` e `schema_version: "1.0"`. Esse teste confirma a inicialização; a importação real precisa ser feita pela tela `/me/academico`, com reautenticação da conta Aquário, consentimento e credenciais SIGAA informadas diretamente pelo usuário. Não coloque credenciais SIGAA em arquivos `.env` ou comandos de terminal.
 
 O HTTP local é aceito somente com `NODE_ENV=development`. `npm start` executa em produção e exige conector HTTPS.
+
+## ALTCHA e novas tentativas
+
+O conector usa o suporte ALTCHA do `sigaa-tools` fixado por revisão. Ele obtém o desafio e envia sua resposta na mesma sessão HTTP do login; o formulário Aquário não precisa transportar cookies nem solicitar uma resposta CAPTCHA manual. Desafios não suportados ou fora dos limites são falhas de disponibilidade, sem atribuição automática a senha incorreta. O login continua exigindo credenciais válidas.
+
+No fluxo Aquário, erros preservam os campos e o consentimento no DOM do formulário ainda aberto. Não há gravação de credenciais em estado persistido, storage ou banco. Cada nova tentativa obtém nova prova de reautenticação; a prova anterior não é reaproveitada. Sucesso, cancelamento, saída do fluxo e desmontagem removem os campos. Uma falha de atualização visual posterior à sincronização não mantém as senhas nem repete a importação.

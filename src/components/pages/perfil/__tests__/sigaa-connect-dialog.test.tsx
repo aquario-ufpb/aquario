@@ -30,6 +30,9 @@ const mockTrackEvent = jest.mocked(trackEvent);
 describe("SIGAA connect dialog", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockReauthenticate.mockReset();
+    mockSynchronize.mockReset();
+    mockConfirmCourseChange.mockReset();
     mockReauthenticate.mockResolvedValue({
       proofToken: "short-lived-proof",
       expiresAt: "2026-08-21T12:15:00.000Z",
@@ -100,6 +103,70 @@ describe("SIGAA connect dialog", () => {
     expect(mockReauthenticate).not.toHaveBeenCalled();
   });
 
+  it.each(["reauth", "sync"])(
+    "keeps credentials after %s failure, retries with fresh proof, and clears on success",
+    async phase => {
+      const user = userEvent.setup();
+      const storage = jest.spyOn(Storage.prototype, "setItem");
+      if (phase === "reauth") {
+        mockReauthenticate.mockRejectedValueOnce(new Error("Tentativa recusada"));
+      } else {
+        mockSynchronize.mockRejectedValueOnce(new Error("Tentativa recusada"));
+      }
+      render(
+        <SigaaConnectDialog
+          open
+          requireConsent
+          onOpenChange={jest.fn()}
+          onSynchronized={jest.fn()}
+        />
+      );
+      await user.click(screen.getByLabelText(/Autorizo o Aquário/));
+      await user.type(screen.getByLabelText("Usuário do SIGAA"), "student");
+      await user.type(screen.getByLabelText("Senha do SIGAA"), "transient-sigaa-password");
+      await user.type(screen.getByLabelText("Senha do Aquário"), "transient-aquario-password");
+      await user.click(screen.getByRole("button", { name: "Conectar e sincronizar" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("Tentativa recusada");
+      expect(screen.getByLabelText("Usuário do SIGAA")).toHaveValue("student");
+      expect(screen.getByLabelText("Senha do SIGAA")).toHaveValue("transient-sigaa-password");
+      expect(screen.getByLabelText("Senha do Aquário")).toHaveValue("transient-aquario-password");
+      expect(screen.getByLabelText(/Autorizo o Aquário/)).toBeChecked();
+      mockReauthenticate.mockResolvedValueOnce({
+        proofToken: "fresh-proof",
+        expiresAt: "2099-08-22T12:15:00.000Z",
+      });
+      await user.click(screen.getByRole("button", { name: "Conectar e sincronizar" }));
+      await waitFor(() => expect(screen.getByLabelText("Senha do SIGAA")).toHaveValue(""));
+      expect(mockReauthenticate).toHaveBeenCalledTimes(2);
+      expect(mockSynchronize).toHaveBeenLastCalledWith(
+        expect.objectContaining({ proofToken: "fresh-proof", password: "transient-sigaa-password" })
+      );
+      expect(screen.getByLabelText("Usuário do SIGAA")).toHaveValue("");
+      expect(screen.getByLabelText("Senha do Aquário")).toHaveValue("");
+      expect(storage).not.toHaveBeenCalled();
+      storage.mockRestore();
+    }
+  );
+
+  it("clears retained credentials when a failed flow is dismissed and reopened", async () => {
+    const user = userEvent.setup();
+    mockSynchronize.mockRejectedValueOnce(new Error("Falha temporária"));
+    const props = { requireConsent: true, onOpenChange: jest.fn(), onSynchronized: jest.fn() };
+    const view = render(<SigaaConnectDialog {...props} open />);
+    await user.click(screen.getByLabelText(/Autorizo o Aquário/));
+    await user.type(screen.getByLabelText("Usuário do SIGAA"), "student");
+    await user.type(screen.getByLabelText("Senha do SIGAA"), "transient-password");
+    await user.type(screen.getByLabelText("Senha do Aquário"), "transient-aquario");
+    await user.click(screen.getByRole("button", { name: "Conectar e sincronizar" }));
+    await screen.findByRole("alert");
+    await user.click(screen.getByRole("button", { name: /^Cancelar$/ }));
+    view.rerender(<SigaaConnectDialog {...props} open={false} />);
+    view.rerender(<SigaaConnectDialog {...props} open />);
+    expect(screen.getByLabelText("Usuário do SIGAA")).toHaveValue("");
+    expect(screen.getByLabelText("Senha do SIGAA")).toHaveValue("");
+    expect(screen.getByLabelText("Senha do Aquário")).toHaveValue("");
+  });
+
   it("passes the proof directly to a single synchronization call", async () => {
     const user = userEvent.setup();
     const onSynchronized = jest.fn();
@@ -134,7 +201,7 @@ describe("SIGAA connect dialog", () => {
     });
   });
 
-  it("shows real authorization and synchronization phases after clearing the credential fields", async () => {
+  it("hides and disables credential fields during real authorization and synchronization phases", async () => {
     const user = userEvent.setup();
     let resolveReauthentication!: (proof: { proofToken: string; expiresAt: string }) => void;
     let resolveSynchronization!: () => void;
@@ -172,11 +239,11 @@ describe("SIGAA connect dialog", () => {
     await user.click(screen.getByRole("button", { name: "Conectar e sincronizar" }));
 
     expect(screen.getByRole("status")).toHaveTextContent("Autorizando a sincronização");
-    expect(screen.getByLabelText("Usuário do SIGAA")).toHaveValue("");
+    expect(screen.getByLabelText("Usuário do SIGAA")).toHaveValue("student");
     expect(screen.getByLabelText("Usuário do SIGAA")).not.toBeVisible();
-    expect(screen.getByLabelText("Senha do SIGAA")).toHaveValue("");
+    expect(screen.getByLabelText("Senha do SIGAA")).toHaveValue("sigaa-password");
     expect(screen.getByLabelText("Senha do SIGAA")).not.toBeVisible();
-    expect(screen.getByLabelText("Senha do Aquário")).toHaveValue("");
+    expect(screen.getByLabelText("Senha do Aquário")).toHaveValue("aquario-password");
     expect(screen.getByLabelText("Senha do Aquário")).not.toBeVisible();
     expect(screen.getByText(/pode levar até 3 minutos/)).toBeInTheDocument();
 
@@ -323,10 +390,10 @@ describe("SIGAA connect dialog", () => {
     await fillAndSubmit();
     expect(await screen.findByRole("alert")).toHaveTextContent("network interrupted");
     expect(onOpenChange).not.toHaveBeenCalled();
-    expect(screen.getByLabelText("Usuário do SIGAA")).toHaveValue("");
-    expect(screen.getByLabelText("Senha do SIGAA")).toHaveValue("");
-    expect(screen.getByLabelText("Senha do Aquário")).toHaveValue("");
-    await fillAndSubmit();
+    expect(screen.getByLabelText("Usuário do SIGAA")).toHaveValue("student");
+    expect(screen.getByLabelText("Senha do SIGAA")).toHaveValue("example-sigaa-password");
+    expect(screen.getByLabelText("Senha do Aquário")).toHaveValue("example-aquario-password");
+    await user.click(screen.getByRole("button", { name: "Conectar e sincronizar" }));
 
     const firstKey = mockSynchronize.mock.calls[0][0].idempotencyKey;
     const secondKey = mockSynchronize.mock.calls[1][0].idempotencyKey;
@@ -359,7 +426,12 @@ describe("SIGAA connect dialog", () => {
     );
 
     const submit = async (username: string) => {
-      await user.click(screen.getByLabelText(/Autorizo o Aquário/));
+      if (!(screen.getByLabelText(/Autorizo o Aquário/) as HTMLInputElement).checked) {
+        await user.click(screen.getByLabelText(/Autorizo o Aquário/));
+      }
+      await user.clear(screen.getByLabelText("Usuário do SIGAA"));
+      await user.clear(screen.getByLabelText("Senha do SIGAA"));
+      await user.clear(screen.getByLabelText("Senha do Aquário"));
       await user.type(screen.getByLabelText("Usuário do SIGAA"), username);
       await user.type(screen.getByLabelText("Senha do SIGAA"), "example-sigaa-password");
       await user.type(screen.getByLabelText("Senha do Aquário"), "example-aquario-password");
@@ -375,7 +447,7 @@ describe("SIGAA connect dialog", () => {
     );
   });
 
-  it("shows before and after, clears secrets, and requires explicit irreversible confirmation", async () => {
+  it("preserves fields for course review and requires explicit irreversible confirmation", async () => {
     const user = userEvent.setup();
     const onSynchronized = jest.fn();
     mockSynchronize.mockRejectedValueOnce(
@@ -411,10 +483,13 @@ describe("SIGAA connect dialog", () => {
     expect(screen.getByText("Engenharia da Computação")).toBeInTheDocument();
     expect(screen.getByText(/Engenharia de Computação - Graduação/)).toBeInTheDocument();
     expect(screen.getByText(/Esta ação é irreversível no Aquário\./)).toBeInTheDocument();
-    expect(screen.getByLabelText("Usuário do SIGAA")).toHaveValue("");
-    expect(screen.getByLabelText("Senha do SIGAA")).toHaveValue("");
-    expect(screen.getByLabelText("Senha do Aquário")).toHaveValue("");
+    expect(screen.getByLabelText("Usuário do SIGAA")).toHaveValue("first-user");
+    expect(screen.getByLabelText("Senha do SIGAA")).toHaveValue("first-sigaa-password");
+    expect(screen.getByLabelText("Senha do Aquário")).toHaveValue("first-aquario-password");
 
+    await user.clear(screen.getByLabelText("Usuário do SIGAA"));
+    await user.clear(screen.getByLabelText("Senha do SIGAA"));
+    await user.clear(screen.getByLabelText("Senha do Aquário"));
     await user.type(screen.getByLabelText("Usuário do SIGAA"), "fresh-user");
     await user.type(screen.getByLabelText("Senha do SIGAA"), "fresh-sigaa-password");
     await user.type(screen.getByLabelText("Senha do Aquário"), "fresh-aquario-password");
@@ -481,6 +556,9 @@ describe("SIGAA connect dialog", () => {
     await user.type(screen.getByLabelText("Senha do Aquário"), "first-aquario");
     await user.click(screen.getByRole("button", { name: "Conectar e sincronizar" }));
     await screen.findByText("Confirmar substituição de curso");
+    await user.clear(screen.getByLabelText("Usuário do SIGAA"));
+    await user.clear(screen.getByLabelText("Senha do SIGAA"));
+    await user.clear(screen.getByLabelText("Senha do Aquário"));
     await user.type(screen.getByLabelText("Usuário do SIGAA"), "fresh-user");
     await user.type(screen.getByLabelText("Senha do SIGAA"), "fresh-password");
     await user.type(screen.getByLabelText("Senha do Aquário"), "fresh-aquario");
