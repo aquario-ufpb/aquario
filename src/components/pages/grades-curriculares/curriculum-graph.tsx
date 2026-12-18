@@ -106,6 +106,7 @@ type CurriculumGraphProps = {
   curriculoCodigo: string;
   completedDisciplinaIds?: Set<string>;
   cursandoDisciplinaIds?: Set<string>;
+  importedDisciplinaIds?: Set<string>;
   selectionMode?: boolean;
   onSelectionModeChange?: (enabled: boolean) => void;
   onSaveWithStatus?: (disciplinaIds: string[], status: SaveStatus) => void | Promise<void>;
@@ -129,6 +130,7 @@ export function CurriculumGraph({
   curriculoCodigo,
   completedDisciplinaIds,
   cursandoDisciplinaIds,
+  importedDisciplinaIds,
   selectionMode,
   onSelectionModeChange,
   onSaveWithStatus,
@@ -1294,6 +1296,7 @@ export function CurriculumGraph({
           isOwnCourse={isLoggedIn}
           isCompleted={dialogIsCompleted}
           isCursando={dialogIsCursando}
+          importedDisciplinaIds={importedDisciplinaIds}
           isMarking={isSaving}
           activeSemestreNome={activeSemestreNome}
           onMarcar={onMarcarDisciplina}

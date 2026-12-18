@@ -97,6 +97,12 @@ export default function GradesCurricularesPage() {
   // Handler for marking disciplines (bulk or single)
   const handleMarcarDisciplinas = useCallback(
     async (disciplinaIds: string[], status: "concluida" | "cursando" | "none") => {
+      if (disciplinaIds.some(id => academicStatus?.importedIds.has(id))) {
+        toast.info(
+          "O status dessas disciplinas vem do SIGAA. Atualize a conexão em Dados acadêmicos para conferir mudanças."
+        );
+        return;
+      }
       try {
         await marcarMutation.mutateAsync({ disciplinaIds, status });
         const n = disciplinaIds.length;
@@ -114,7 +120,7 @@ export default function GradesCurricularesPage() {
         toast.error("Erro ao salvar. Tente novamente.");
       }
     },
-    [marcarMutation]
+    [marcarMutation, academicStatus]
   );
 
   // Count cursando disciplines without turma for nudge banner
@@ -256,6 +262,7 @@ export default function GradesCurricularesPage() {
           curriculoCodigo={grade.curriculoCodigo}
           completedDisciplinaIds={completedIds}
           cursandoDisciplinaIds={cursandoIds}
+          importedDisciplinaIds={academicStatus?.importedIds}
           selectionMode={isOwnCourse ? selectionMode : false}
           onSelectionModeChange={handleSelectionModeChange}
           onSaveWithStatus={handleMarcarDisciplinas}
