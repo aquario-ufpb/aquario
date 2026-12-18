@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- As contas descartáveis dos testes E2E usam senha aleatória por execução, sem senha fixa no código.
+
 ## [1.13.0] - 2026-11-22
 
 ### Added
