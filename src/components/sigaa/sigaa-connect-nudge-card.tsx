@@ -37,12 +37,10 @@ export function SigaaConnectNudgeCard({ onConnect, onDismiss }: SigaaConnectNudg
       <DialogPortal>
         <DialogOverlay className="bg-slate-900/40" />
         <DialogPrimitive.Content
-          aria-labelledby="sigaa-connect-nudge-title"
-          aria-describedby="sigaa-connect-nudge-description"
           className={cn(
             "fixed left-4 right-4 top-[50%] z-50 grid w-auto max-w-[400px] translate-y-[-50%] gap-0 rounded-3xl border border-sky-200 bg-white p-6 shadow-[0_24px_60px_rgba(15,23,42,0.25)]",
             "dark:border-sky-800 dark:bg-slate-900",
-            "duration-[260ms] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] sm:left-[50%] sm:right-auto sm:w-full sm:-translate-x-1/2",
+            "[animation-duration:260ms] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] sm:left-[50%] sm:right-auto sm:w-full sm:-translate-x-1/2",
             "motion-safe:ease-out"
           )}
         >
@@ -69,16 +67,10 @@ export function SigaaConnectNudgeCard({ onConnect, onDismiss }: SigaaConnectNudg
           <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-aquario-primary dark:text-sky-200">
             Novidade no Aquário
           </p>
-          <DialogTitle
-            id="sigaa-connect-nudge-title"
-            className="text-left text-[22px] font-bold leading-tight text-aquario-primary dark:text-sky-100"
-          >
+          <DialogTitle className="text-left text-[22px] font-bold leading-tight text-aquario-primary dark:text-sky-100">
             Conecte com o SIGAA
           </DialogTitle>
-          <DialogDescription
-            id="sigaa-connect-nudge-description"
-            className="mt-2 text-left text-sm leading-relaxed text-slate-500 dark:text-slate-400"
-          >
+          <DialogDescription className="mt-2 text-left text-sm leading-relaxed text-slate-500 dark:text-slate-400">
             Sua conta já tá pronta. Falta só puxar os dados acadêmicos. Dá pra fazer agora, e a
             senha não fica salva.
           </DialogDescription>

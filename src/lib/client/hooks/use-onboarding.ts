@@ -67,7 +67,6 @@ export const useOnboarding = () => {
 
   const { data: user } = useCurrentUser();
   const { data: semestreAtivo } = useSemestreAtivo();
-  const { data: paasData } = usePaasCalendar(user?.centro?.sigla);
 
   const {
     data: metadata,
@@ -85,6 +84,18 @@ export const useOnboarding = () => {
     staleTime: 5 * 60 * 1000,
   });
 
+  const semesterMetadata = metadata?.semesters?.[semestreAtivo?.nome ?? ""];
+  const needsAllocation = Boolean(
+    isAuthenticated &&
+    user?.centro?.sigla &&
+    semestreAtivo &&
+    new Date(semestreAtivo.dataInicio) <= new Date() &&
+    new Date(semestreAtivo.dataFim) >= new Date() &&
+    semesterMetadata?.cursando &&
+    !semesterMetadata.turmas
+  );
+  const { data: paasData } = usePaasCalendar(user?.centro?.sigla, needsAllocation);
+
   const updateMutation = useMutation({
     mutationFn: (data: Partial<OnboardingMetadata>) => {
       if (!token) {
@@ -98,7 +109,7 @@ export const useOnboarding = () => {
   });
 
   // Determine PAAS availability
-  const paasSemestreNome = paasData?.description;
+  const paasSemestreNome = paasData?.description?.match(/\b(20\d{2}\.[1-4])\b/)?.[1];
   const dbSemestreNome = semestreAtivo?.nome;
   const paasAvailable = !!(
     paasSemestreNome &&
@@ -177,7 +188,7 @@ export const useOnboarding = () => {
     }
 
     // 5. Turmas (per-semester, only if cursando is done/skipped and PAAS available)
-    if (semNome && semesterMeta?.cursando && paasAvailable) {
+    if (semNome && semesterMeta?.cursando && (semesterMeta.turmas || paasAvailable)) {
       allSteps.push({
         id: "turmas",
         ...STEP_DEFINITIONS.turmas,

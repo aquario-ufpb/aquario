@@ -1,6 +1,9 @@
 /** @jest-environment node */
 jest.mock("server-only", () => ({}), { virtual: true });
-jest.mock("../sigaa-offerings", () => ({ getPublicSigaaOfferings: jest.fn() }));
+jest.mock("../sigaa-offerings", () => ({
+  getPublicSigaaOfferings: jest.fn(),
+  getCachedPublicSigaaOfferings: jest.fn(() => Promise.resolve([])),
+}));
 import { getPublicSigaaOfferings } from "../sigaa-offerings";
 import { getOfferingBatch } from "../offerings-batch";
 import { offeringBatchSchema } from "@/lib/shared/planner/offering-search";
@@ -70,7 +73,7 @@ it("limits concurrent upstream lookups to two and shares work for the same cours
   const request = { semester: "2026.2", courseIds: ["123", "456", "789", "999"], codes: ["A1"] };
   const one = getOfferingBatch(request);
   const two = getOfferingBatch({ ...request, codes: ["B2"] });
-  await Promise.resolve();
+  await new Promise(resolve => setImmediate(resolve));
   expect(mock).toHaveBeenCalledTimes(2);
   release();
   const [first, second] = await Promise.all([one, two]);

@@ -103,6 +103,44 @@ describe("useOnboarding", () => {
     } as ReturnType<typeof usePaasCalendar>);
   });
 
+  it("loads SACI only for a pending turma step, preserving previously completed steps", async () => {
+    const step = { completedAt: "2025-01-01T00:00:00.000Z" };
+    mockGetMetadata.mockResolvedValue(
+      freshMetadata({ semesters: { "2025.1": { cursando: step, turmas: step } } })
+    );
+    mockUsePaasCalendar.mockReturnValue({ data: undefined } as ReturnType<typeof usePaasCalendar>);
+    const { result } = renderHookWithProviders(() => useOnboarding());
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(mockUsePaasCalendar).toHaveBeenLastCalledWith("CI", false);
+    expect(result.current.allSteps.find(step => step.id === "turmas")?.isCompleted).toBe(true);
+  });
+
+  it("enables SACI after cursando is completed when turmas is still pending", async () => {
+    mockGetMetadata.mockResolvedValue(
+      freshMetadata({
+        semesters: { "2025.1": { cursando: { completedAt: "2025-01-01T00:00:00.000Z" } } },
+      })
+    );
+    const { result } = renderHookWithProviders(() => useOnboarding());
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(mockUsePaasCalendar).toHaveBeenLastCalledWith("CI", true);
+  });
+
+  it("recognizes the semester in SACI's published allocation description", async () => {
+    mockGetMetadata.mockResolvedValue(
+      freshMetadata({
+        semesters: { "2025.1": { cursando: { completedAt: "2025-01-01T00:00:00.000Z" } } },
+      })
+    );
+    mockUsePaasCalendar.mockReturnValue({
+      data: { description: " Alocação para o período 2025.1" },
+    } as ReturnType<typeof usePaasCalendar>);
+    const { result } = renderHookWithProviders(() => useOnboarding());
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.paasAvailable).toBe(true);
+    expect(result.current.steps.some(step => step.id === "turmas")).toBe(true);
+  });
+
   describe("step ordering and visibility", () => {
     it("shows all steps for a fresh user with active semester and PAAS", async () => {
       const meta = freshMetadata();
