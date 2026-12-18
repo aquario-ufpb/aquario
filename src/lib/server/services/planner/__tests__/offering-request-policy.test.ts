@@ -2,6 +2,8 @@
 jest.mock("server-only", () => ({}), { virtual: true });
 jest.mock("@/lib/server/container", () => ({ getContainer: jest.fn() }));
 jest.mock("@/lib/server/services/auth/middleware", () => ({ getOptionalUser: jest.fn() }));
+jest.mock("@/lib/server/services/jwt/jwt", () => ({ verifyToken: jest.fn() }));
+import { verifyToken } from "@/lib/server/services/jwt/jwt";
 import { createHash } from "node:crypto";
 import { getContainer } from "@/lib/server/container";
 import { getOptionalUser } from "@/lib/server/services/auth/middleware";
@@ -21,6 +23,7 @@ beforeEach(() => {
       typeof getContainer
     >);
   jest.mocked(getOptionalUser).mockResolvedValue(null);
+  jest.mocked(verifyToken).mockReturnValue(null);
 });
 it("keeps anonymous reads public and persists only a hashed address with the shared budget", async () => {
   expect(await offeringRequestPolicy(request())).toEqual({ response: null, refresh: false });
@@ -61,4 +64,35 @@ it("rejects an exhausted public budget before authenticating or contacting the r
   expect(result.response?.headers.get("Retry-After")).toBe("60");
   expect(getOptionalUser).not.toHaveBeenCalled();
   expect(consumeRequest).toHaveBeenCalledTimes(1);
+});
+
+it("isolates signed-in students sharing one campus IP without loading their profiles", async () => {
+  jest
+    .mocked(verifyToken)
+    .mockImplementation(token => ({ sub: token }) as NonNullable<ReturnType<typeof verifyToken>>);
+  const used = new Map<string, number>();
+  consumeRequest.mockImplementation(key => {
+    const count = (used.get(key) ?? 0) + 1;
+    used.set(key, count);
+    return Promise.resolve(count <= 40);
+  });
+  const signed = (owner: string) => {
+    const req = request();
+    req.headers.set("Authorization", `Bearer ${owner}`);
+    return req;
+  };
+  const first = await Promise.all(
+    Array.from({ length: 41 }, () => offeringRequestPolicy(signed("alice")))
+  );
+  expect(first.filter(result => !result.response)).toHaveLength(40);
+  expect((await offeringRequestPolicy(signed("bob"))).response).toBeNull();
+  expect(consumeRequest).toHaveBeenCalledWith("offering-user:bob", 40, 60000);
+  expect(getOptionalUser).not.toHaveBeenCalled();
+});
+
+it("keeps invalid bearer tokens in the anonymous IP budget", async () => {
+  const req = request();
+  req.headers.set("Authorization", "Bearer invalid");
+  await offeringRequestPolicy(req);
+  expect(consumeRequest.mock.calls[0][0]).toMatch(/^offering:[a-f0-9]{64}$/);
 });

@@ -2,6 +2,8 @@
 
 import { useState, useRef, useCallback, useEffect, useLayoutEffect, useMemo } from "react";
 import type { GradeDisciplinaNode } from "@/lib/shared/types";
+import { disciplineRequirement } from "@/lib/shared/sigaa/curriculum-requirements";
+import { checkRequirement } from "@/lib/shared/planner/requirements";
 import { CurriculumPeriods } from "./curriculum-periods";
 import { Input } from "@/components/ui/input";
 import { DisciplineNode } from "./discipline-node";
@@ -106,6 +108,7 @@ type CurriculumGraphProps = {
   curriculoCodigo: string;
   completedDisciplinaIds?: Set<string>;
   cursandoDisciplinaIds?: Set<string>;
+  importedDisciplinaIds?: Set<string>;
   selectionMode?: boolean;
   onSelectionModeChange?: (enabled: boolean) => void;
   onSaveWithStatus?: (disciplinaIds: string[], status: SaveStatus) => void | Promise<void>;
@@ -129,6 +132,7 @@ export function CurriculumGraph({
   curriculoCodigo,
   completedDisciplinaIds,
   cursandoDisciplinaIds,
+  importedDisciplinaIds,
   selectionMode,
   onSelectionModeChange,
   onSaveWithStatus,
@@ -483,7 +487,7 @@ export function CurriculumGraph({
         if (d.preRequisitos.length === 0) {
           continue;
         }
-        if (d.preRequisitos.every(req => satisfiedCodes.has(req))) {
+        if (checkRequirement(disciplineRequirement(d), satisfiedCodes) === "met") {
           satisfiedCodes.add(d.codigo);
           changed = true;
         }
@@ -498,7 +502,7 @@ export function CurriculumGraph({
       if (d.preRequisitos.length === 0) {
         continue;
       }
-      if (!d.preRequisitos.every(req => satisfiedCodes.has(req))) {
+      if (checkRequirement(disciplineRequirement(d), satisfiedCodes) === "unmet") {
         locked.add(d.codigo);
       }
     }
@@ -1294,6 +1298,7 @@ export function CurriculumGraph({
           isOwnCourse={isLoggedIn}
           isCompleted={dialogIsCompleted}
           isCursando={dialogIsCursando}
+          importedDisciplinaIds={importedDisciplinaIds}
           isMarking={isSaving}
           activeSemestreNome={activeSemestreNome}
           onMarcar={onMarcarDisciplina}

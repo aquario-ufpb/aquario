@@ -43,6 +43,7 @@ it("maps imported completed/enrolled codes to local grade ids even with empty ma
   );
   expect([...result.completedIds]).toEqual(["local-A1"]);
   expect([...result.enrolledIds]).toEqual(["local-B2"]);
+  expect([...result.importedIds]).toEqual(["local-A1", "local-B2"]);
 });
 it("gives imported status priority over conflicting manual markings", () => {
   const result = curriculumStatus(
@@ -100,4 +101,10 @@ it("reflects the new snapshot without changing manual data or the old result", (
   expect(after.completedIds.has("local-A1")).toBe(true);
   expect(after.enrolledIds.size).toBe(0);
   expect(manual).toEqual(["local-A1"]);
+});
+
+it("does not lock manual markings when the imported state is unknown", () => {
+  const result = curriculumStatus(grade, [], ["local-A1"], [component("A1", "unknown")]);
+  expect(result.importedIds.size).toBe(0);
+  expect(result.enrolledIds.has("local-A1")).toBe(true);
 });

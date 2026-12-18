@@ -30,6 +30,7 @@ export function curriculumStatus(
     ),
     sigaa: imported,
   });
+  const importedIds = new Set<string>();
   const completedIds = new Set<string>();
   const enrolledIds = new Set<string>();
   const missing: { code: string; name: string }[] = [];
@@ -40,6 +41,9 @@ export function curriculumStatus(
       }
       continue;
     }
+    if (item.presentation.origin === "SIGAA" && item.presentation.state !== "unknown") {
+      importedIds.add(item.catalog.disciplinaId);
+    }
     if (item.presentation.state === "completed") {
       completedIds.add(item.catalog.disciplinaId);
     }
@@ -47,5 +51,5 @@ export function curriculumStatus(
       enrolledIds.add(item.catalog.disciplinaId);
     }
   }
-  return { completedIds, enrolledIds, missing };
+  return { completedIds, enrolledIds, importedIds, missing };
 }

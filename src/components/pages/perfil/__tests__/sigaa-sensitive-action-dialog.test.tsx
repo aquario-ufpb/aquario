@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { trackEvent } from "@/analytics/posthog-client";
@@ -16,6 +16,37 @@ describe("SIGAA sensitive action dialog", () => {
       proofToken: "short-lived-proof",
       expiresAt: "2026-08-22T12:15:00.000Z",
     });
+  });
+
+  it("keeps the password for a failed action and clears it after a successful retry", async () => {
+    const user = userEvent.setup();
+    const action = jest
+      .fn()
+      .mockRejectedValueOnce(new Error("Falha temporária"))
+      .mockResolvedValue(undefined);
+    const onOpenChange = jest.fn();
+    render(
+      <SigaaSensitiveActionDialog
+        open
+        title="Desconectar do SIGAA"
+        description="Preserva o snapshot."
+        confirmLabel="Desconectar"
+        pendingLabel="Desconectando…"
+        actionName="disconnect"
+        onOpenChange={onOpenChange}
+        action={action}
+        onCompleted={jest.fn()}
+      />
+    );
+    await user.type(screen.getByLabelText("Senha do Aquário"), "transient-password");
+    await user.click(screen.getByRole("button", { name: "Desconectar" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Falha temporária");
+    expect(screen.getByLabelText("Senha do Aquário")).toHaveValue("transient-password");
+    expect(onOpenChange).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Desconectar" }));
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(screen.getByLabelText("Senha do Aquário")).toHaveValue("");
+    expect(reauthenticateForSigaa).toHaveBeenCalledTimes(2);
   });
 
   it("blocks capture and emits only the bounded action on success", async () => {

@@ -18,6 +18,13 @@ import {
   useMarcarDisciplinas,
 } from "@/lib/client/hooks/use-disciplinas-semestre";
 import { useGradeCurricular } from "@/lib/client/hooks/use-grade-curricular";
+import {
+  usePublicCourses,
+  usePublicCurricula,
+  usePublicGrade,
+} from "@/lib/client/hooks/use-public-curricula";
+import { matchPublicCourse } from "@/lib/shared/planner/course-match";
+import { applyAcademicCurriculum } from "@/lib/shared/sigaa/curriculum-requirements";
 import { useCurrentUser } from "@/lib/client/hooks/use-usuarios";
 import { PAGE_HEADER_TEXT } from "@/lib/shared/constants/page-header-text";
 import { ArrowRight, BookOpen } from "lucide-react";
@@ -29,25 +36,70 @@ export default function GradesCurricularesPage() {
   const [selectedCursoId, setSelectedCursoId] = useState<string | null>(null);
   const [autoSelected, setAutoSelected] = useState(false);
   const [selectionMode, setSelectionMode] = useState(false);
+  const [publicCurriculum, setPublicCurriculum] = useState<{
+    courseId: string;
+    code: string;
+  } | null>(null);
 
   const { data: cursos = [], isLoading: cursosLoading } = useAllCursos();
   const { isLoading: authLoading, token } = useAuth();
   const { data: user, isPending: userPending } = useCurrentUser();
-  const {
-    data: grade,
-    isLoading: gradeLoading,
-    isError: gradeError,
-    refetch: retryGrade,
-  } = useGradeCurricular(selectedCursoId);
+  const sigaa = useOwnSigaaAcademicState(!!user);
+  const imported = sigaa.data?.snapshot;
+  const publicCourses = usePublicCourses();
+  const profilePublicCourse = matchPublicCourse(
+    publicCourses.data?.courses ?? [],
+    imported?.payload.identity?.sourceCourse,
+    user?.curso?.nome
+  );
+  const selectedPublicId = selectedCursoId?.startsWith("sigaa:") ? selectedCursoId.slice(6) : null;
+  const isLoggedIn = !!user;
+  const isOwnCourse =
+    isLoggedIn &&
+    (selectedCursoId === user?.curso?.id ||
+      (!!selectedPublicId && selectedPublicId === profilePublicCourse?.id));
+  const publicIndex = usePublicCurricula(selectedPublicId);
+  const selectedCode =
+    publicCurriculum?.courseId === selectedPublicId
+      ? publicCurriculum.code
+      : isOwnCourse && imported?.payload.curriculum.code
+        ? normalizeCurriculumCode(imported.payload.curriculum.code)
+        : (publicIndex.data?.curricula[0]?.code ?? null);
+  const gradeOptions =
+    isOwnCourse && imported?.payload.curriculum.code
+      ? {
+          codigo: normalizeCurriculumCode(imported.payload.curriculum.code),
+          ...(profilePublicCourse
+            ? { sigaaCourseId: profilePublicCourse.id }
+            : { sigaaCourseName: imported.payload.identity?.sourceCourse || user?.curso?.nome }),
+        }
+      : undefined;
+  const localGrade = useGradeCurricular(selectedPublicId ? null : selectedCursoId, gradeOptions);
+  const publicGrade = usePublicGrade(selectedPublicId, selectedCode);
+  const gradeQuery = selectedPublicId ? publicGrade : localGrade;
+  const grade = useMemo(
+    () => applyAcademicCurriculum(gradeQuery.data, isOwnCourse ? imported?.payload : null),
+    [gradeQuery.data, imported, isOwnCourse]
+  );
+  const gradeLoading = gradeQuery.isLoading || (!!selectedPublicId && publicIndex.isLoading);
+  const gradeError = gradeQuery.isError || (!!selectedPublicId && publicIndex.isError);
+  const retryGrade = () =>
+    selectedPublicId && publicIndex.isError ? publicIndex.refetch() : gradeQuery.refetch();
+  const courseOptions = [
+    ...cursos.map(course => ({ ...course, campus: "Catálogo local" })),
+    ...(publicCourses.data?.courses ?? []).map(course => ({
+      id: `sigaa:${course.id}`,
+      nome: course.name,
+      campus: course.campus,
+      modalidade: course.modality,
+    })),
+  ];
   const { data: concluidasData } = useDisciplinasConcluidas();
   const { data: semestreData } = useDisciplinasSemestreAtivo();
   const { data: semestreAtivo } = useSemestreAtivo();
   const marcarMutation = useMarcarDisciplinas();
 
-  const isLoggedIn = !!user;
-  const isOwnCourse = isLoggedIn && selectedCursoId === user?.curso?.id;
-  const sigaa = useOwnSigaaAcademicState(isOwnCourse);
-  const imported = sigaa.data?.snapshot;
+  const canMark = isOwnCourse && grade?.source !== "SIGAA";
 
   // Auto-select: user's course if logged in, otherwise first available
   useEffect(() => {
@@ -56,7 +108,7 @@ export default function GradesCurricularesPage() {
       (token && userPending) ||
       autoSelected ||
       selectedCursoId ||
-      cursos.length === 0
+      (cursos.length === 0 && !publicCourses.data?.courses.length)
     ) {
       return;
     }
@@ -65,10 +117,20 @@ export default function GradesCurricularesPage() {
     if (userCursoId && cursos.some(c => c.id === userCursoId)) {
       setSelectedCursoId(userCursoId);
     } else {
-      setSelectedCursoId(cursos[0].id);
+      const firstPublic = publicCourses.data?.courses[0];
+      setSelectedCursoId(cursos[0]?.id ?? (firstPublic ? `sigaa:${firstPublic.id}` : null));
     }
     setAutoSelected(true);
-  }, [cursos, user, autoSelected, selectedCursoId, authLoading, token, userPending]);
+  }, [
+    cursos,
+    publicCourses.data,
+    user,
+    autoSelected,
+    selectedCursoId,
+    authLoading,
+    token,
+    userPending,
+  ]);
 
   const handleSelectionModeChange = useCallback((enabled: boolean) => {
     setSelectionMode(enabled);
@@ -97,6 +159,12 @@ export default function GradesCurricularesPage() {
   // Handler for marking disciplines (bulk or single)
   const handleMarcarDisciplinas = useCallback(
     async (disciplinaIds: string[], status: "concluida" | "cursando" | "none") => {
+      if (disciplinaIds.some(id => academicStatus?.importedIds.has(id))) {
+        toast.info(
+          "O status dessas disciplinas vem do SIGAA. Atualize a conexão em Dados acadêmicos para conferir mudanças."
+        );
+        return;
+      }
       try {
         await marcarMutation.mutateAsync({ disciplinaIds, status });
         const n = disciplinaIds.length;
@@ -114,7 +182,7 @@ export default function GradesCurricularesPage() {
         toast.error("Erro ao salvar. Tente novamente.");
       }
     },
-    [marcarMutation]
+    [marcarMutation, academicStatus]
   );
 
   // Count cursando disciplines without turma for nudge banner
@@ -133,18 +201,60 @@ export default function GradesCurricularesPage() {
       />
 
       <CursoSelector
-        cursos={cursos}
+        cursos={courseOptions}
         selectedCursoId={selectedCursoId}
         onSelect={id => {
           setSelectedCursoId(id);
           setSelectionMode(false);
-          const nome = cursos.find(c => c.id === id)?.nome;
+          const nome = courseOptions.find(c => c.id === id)?.nome;
           if (nome) {
             trackEvent("grade_curricular_curso_selected", { curso_nome: nome });
           }
         }}
         isLoading={cursosLoading}
       />
+      {publicCourses.isError && (
+        <p role="alert" className="mb-4 text-sm">
+          Não foi possível carregar todos os cursos do SIGAA.{" "}
+          <button className="underline" onClick={() => void publicCourses.refetch()}>
+            Tentar novamente
+          </button>
+        </p>
+      )}
+      {selectedPublicId && publicIndex.data && publicIndex.data.curricula.length > 0 && (
+        <label className="mb-4 flex max-w-xl flex-col gap-1 text-sm">
+          Currículo
+          <select
+            aria-label="Currículo do curso"
+            className="h-10 rounded-md border bg-background px-3"
+            value={selectedCode ?? ""}
+            onChange={event => {
+              setPublicCurriculum({ courseId: selectedPublicId, code: event.target.value });
+              setSelectionMode(false);
+            }}
+          >
+            {publicIndex.data.curricula.map(curriculum => (
+              <option key={curriculum.id} value={curriculum.code}>
+                {curriculum.code}
+                {curriculum.year ? ` · criado em ${curriculum.year}` : ""}
+              </option>
+            ))}
+            {selectedCode &&
+              !publicIndex.data.curricula.some(item => item.code === selectedCode) && (
+                <option value={selectedCode}>{selectedCode} · importado do SIGAA</option>
+              )}
+          </select>
+        </label>
+      )}
+      {grade?.source === "SIGAA" && (
+        <p className="mb-4 rounded-lg border p-3 text-sm text-muted-foreground">
+          Estrutura carregada do SIGAA, incluindo optativas. Requisitos não publicados nesta
+          estrutura continuam a verificar.{" "}
+          <a href={grade.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline">
+            Ver estrutura oficial
+          </a>
+        </p>
+      )}
 
       {isOwnCourse && sigaa.isLoading && (
         <p role="status" className="mb-4 text-sm text-muted-foreground">
@@ -256,10 +366,13 @@ export default function GradesCurricularesPage() {
           curriculoCodigo={grade.curriculoCodigo}
           completedDisciplinaIds={completedIds}
           cursandoDisciplinaIds={cursandoIds}
-          selectionMode={isOwnCourse ? selectionMode : false}
-          onSelectionModeChange={handleSelectionModeChange}
-          onSaveWithStatus={handleMarcarDisciplinas}
-          onMarcarDisciplina={(id, status) => handleMarcarDisciplinas([id], status)}
+          importedDisciplinaIds={academicStatus?.importedIds}
+          selectionMode={canMark ? selectionMode : false}
+          onSelectionModeChange={canMark ? handleSelectionModeChange : undefined}
+          onSaveWithStatus={canMark ? handleMarcarDisciplinas : undefined}
+          onMarcarDisciplina={
+            canMark ? (id, status) => handleMarcarDisciplinas([id], status) : undefined
+          }
           isSaving={marcarMutation.isPending}
           isLoggedIn={isOwnCourse}
           activeSemestreNome={semestreAtivo?.nome}

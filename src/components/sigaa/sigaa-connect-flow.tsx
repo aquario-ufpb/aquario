@@ -246,8 +246,6 @@ export function useSigaaConnectFlowContent({
     formData.delete("aquarioPassword");
     formData.delete("sigaaUsername");
     formData.delete("sigaaPassword");
-    clearSensitiveForm(form);
-
     setState({
       kind: "submitting",
       operation,
@@ -280,6 +278,7 @@ export function useSigaaConnectFlowContent({
           proofToken,
           idempotencyKey: attempt.idempotencyKey,
         });
+        clearSensitiveForm(form);
         attemptRef.current = null;
         trackEvent("sigaa_connect_succeeded", {
           operation: analyticsOperation,
@@ -304,6 +303,7 @@ export function useSigaaConnectFlowContent({
           proofToken,
           idempotencyKey: attempt.idempotencyKey,
         });
+        clearSensitiveForm(form);
         attemptRef.current = null;
         trackEvent("sigaa_connect_succeeded", {
           operation: analyticsOperation,
@@ -360,7 +360,6 @@ export function useSigaaConnectFlowContent({
       username = "";
       sigaaPassword = "";
       proofToken = "";
-      clearSensitiveForm(form);
     }
   };
 
@@ -451,8 +450,9 @@ export function useSigaaConnectFlowContent({
             />
           )}
 
-          {!isPending && mismatch && (
+          {mismatch && (
             <div
+              hidden={isPending}
               ref={courseChangeRef}
               tabIndex={-1}
               role="status"
@@ -520,8 +520,8 @@ export function useSigaaConnectFlowContent({
             </div>
           )}
 
-          {!isPending && !mismatch && requireConsent && (
-            <div className="rounded-md border bg-muted/30 p-4">
+          {!mismatch && requireConsent && (
+            <div hidden={isPending} className="rounded-md border bg-muted/30 p-4">
               <label className="flex items-start gap-3 text-sm" htmlFor={consentId}>
                 <input
                   id={consentId}
@@ -591,7 +591,8 @@ export function useSigaaConnectFlowContent({
               disabled={isPending}
             />
             <p className="text-xs text-muted-foreground">
-              Usada somente para autorizar esta operação sensível.
+              Usada somente para autorizar esta operação sensível. Em caso de erro, os campos
+              permanecem nesta tela para tentar novamente. São apagados ao concluir ou sair.
             </p>
           </div>
 
@@ -655,7 +656,7 @@ function SigaaSynchronizationProgress({
       ? "A consulta continua em andamento. Você pode seguir com a configuração manual e conferir os dados depois."
       : "A consulta ainda está em andamento."
     : isSynchronizing
-      ? "O Aquário está importando seus dados acadêmicos."
+      ? "O acesso ao SIGAA é verificado automaticamente antes da importação dos dados."
       : "Estamos confirmando sua senha do Aquário antes de iniciar a consulta.";
 
   return (

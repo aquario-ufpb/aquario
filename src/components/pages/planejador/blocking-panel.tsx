@@ -37,6 +37,7 @@ function Group<T extends BlockingItem>({
   /** Codes involved in a delay; their optionals stay visible too. */
   affected: Set<string>;
 }) {
+  const [expanded, setExpanded] = useState(false);
   const hidden = (item: T) => item.optional && !showOptional && !affected.has(item.code);
   const main = items.filter(item => !hidden(item));
   const optional = items.filter(hidden);
@@ -47,7 +48,20 @@ function Group<T extends BlockingItem>({
       </h4>
       <p className="text-muted-foreground">{hint}</p>
       {items.length === 0 && <p className="text-muted-foreground">Nenhuma.</p>}
-      <ul className="space-y-2">{main.map(render)}</ul>
+      <ul className="space-y-2">{(expanded ? main : main.slice(0, 5)).map(render)}</ul>
+      {main.length > 5 && (
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="h-8 px-0"
+          aria-expanded={expanded}
+          aria-label={`${expanded ? "Recolher" : "Mostrar todas as"} disciplinas: ${title}`}
+          onClick={() => setExpanded(value => !value)}
+        >
+          {expanded ? "Mostrar menos" : `Mostrar mais (${main.length - 5})`}
+        </Button>
+      )}
       {optional.length > 0 && (
         <details>
           <summary className="cursor-pointer text-muted-foreground">
