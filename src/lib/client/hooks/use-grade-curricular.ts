@@ -1,17 +1,13 @@
-import { useQuery } from "@tanstack/react-query";
-import { curriculosService } from "@/lib/client/api";
-import { queryKeys } from "@/lib/client/query-keys";
-
-const THIRTY_MINUTES = 30 * 60 * 1000;
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { gradeOptions } from "@/lib/client/grades-curriculares/queries";
+import type { CurriculumLookup } from "@/lib/client/api/curriculos";
 
 export const useGradeCurricular = (
   cursoId: string | null,
-  options?: { codigo?: string; sigaaCourseId?: string; sigaaCourseName?: string }
+  lookup?: CurriculumLookup,
+  config?: { enabled?: boolean }
 ) => {
-  return useQuery({
-    queryKey: [...queryKeys.curriculos.grade(cursoId ?? ""), options],
-    queryFn: () => curriculosService.getGradeByCurso(cursoId as string, options),
-    enabled: !!cursoId,
-    staleTime: THIRTY_MINUTES,
-  });
+  const client = useQueryClient();
+  const options = gradeOptions(cursoId, lookup, client);
+  return useQuery({ ...options, enabled: options.enabled && config?.enabled !== false });
 };

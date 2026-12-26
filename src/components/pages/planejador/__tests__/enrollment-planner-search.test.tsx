@@ -157,6 +157,7 @@ const solver = {
   invalidate: jest.fn(),
 };
 let currentSnapshot: SigaaAcademicSnapshotPayload | null;
+let sigaaPending = false;
 function renderWorkspace() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const tree = () => (
@@ -171,11 +172,13 @@ beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(useCurrentUser).mockReturnValue({} as ReturnType<typeof useCurrentUser>);
   currentSnapshot = snapshot;
+  sigaaPending = false;
   solver.result = null;
   jest.mocked(usePlannerSolver).mockReturnValue(solver);
   jest.mocked(useOwnSigaaAcademicState).mockImplementation(
     () =>
       ({
+        isPending: sigaaPending,
         data: currentSnapshot ? { snapshot: { payload: currentSnapshot } } : undefined,
       }) as ReturnType<typeof useOwnSigaaAcademicState>
   );
@@ -240,7 +243,8 @@ it("requests a missing curriculum for the student's identified campus, independe
     await screen.findByText(/Currículo 692006 carregado automaticamente do SIGAA/)
   ).toBeInTheDocument();
   expect(apiClient).toHaveBeenCalledWith(
-    "/curriculos/grade?cursoId=local&codigo=692006&sigaaCourseId=1626786"
+    "/curriculos/grade?cursoId=local&codigo=692006&sigaaCourseId=1626786",
+    expect.objectContaining({ signal: expect.any(AbortSignal) })
   );
   fireEvent.change(screen.getByLabelText("Seu curso no SIGAA (para verificar reservas)"), {
     target: { value: "1626669" },
@@ -833,4 +837,37 @@ it("retries a forced refresh without using the exhausted broad-search budget", a
     refresh: true,
   });
   expect(screen.getByText(/Saldo de consultas SIGAA: 0 de 12/)).toBeInTheDocument();
+});
+
+it("waits for academic identity and the public catalog before issuing one curriculum GET", async () => {
+  currentSnapshot = null;
+  sigaaPending = true;
+  jest
+    .mocked(useCurrentUser)
+    .mockReturnValue({ data: { curso: { id: "local", nome: "Course 1" } } } as ReturnType<
+      typeof useCurrentUser
+    >);
+  let finishCourses!: (data: { courses: typeof courses }) => void;
+  jest.mocked(plannerApi.courses).mockImplementation(
+    () =>
+      new Promise(resolve => {
+        finishCourses = resolve;
+      })
+  );
+  jest
+    .mocked(apiClient)
+    .mockImplementation(() => Promise.resolve({ status: 404, ok: false } as Response));
+  const workspace = renderWorkspace();
+  await waitFor(() => expect(plannerApi.courses).toHaveBeenCalledTimes(1));
+  expect(apiClient).not.toHaveBeenCalled();
+  currentSnapshot = snapshot;
+  sigaaPending = false;
+  workspace.update();
+  expect(apiClient).not.toHaveBeenCalled();
+  act(() => {
+    finishCourses({ courses });
+  });
+  await waitFor(() => expect(apiClient).toHaveBeenCalledTimes(1));
+  workspace.update();
+  expect(apiClient).toHaveBeenCalledTimes(1);
 });

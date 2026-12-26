@@ -48,8 +48,11 @@ export function applyAcademicCurriculum(
     ...grade,
     disciplinas: grade.disciplinas.map(discipline => {
       const component = components.get(normalizeCode(discipline.codigo));
-      if (!component?.prerequisite?.trim()) {
+      if (!component) {
         return discipline;
+      }
+      if (!component.prerequisite?.trim()) {
+        return { ...discipline, coRequisitoExpressao: component.corequisite };
       }
       const expression = parseRequirement(component.prerequisite);
       return {

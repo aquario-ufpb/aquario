@@ -3,7 +3,7 @@ import { publicCourseIdSchema } from "@/lib/shared/planner/types";
 import { getPublicSigaaCurricula } from "@/lib/server/services/planner/sigaa-curriculum";
 import { offeringRequestPolicy } from "@/lib/server/services/planner/offering-request-policy";
 
-export const maxDuration = 30;
+export const maxDuration = 60;
 export async function GET(request: Request) {
   const course = publicCourseIdSchema.safeParse(new URL(request.url).searchParams.get("curso"));
   if (!course.success) {

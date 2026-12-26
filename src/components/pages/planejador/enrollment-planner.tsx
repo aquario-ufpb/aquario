@@ -22,8 +22,6 @@ import { useOwnSigaaAcademicState } from "@/lib/client/hooks/use-sigaa";
 import { useDisciplinasConcluidas } from "@/lib/client/hooks/use-disciplinas-concluidas";
 import { useSemestres } from "@/lib/client/hooks/use-calendario-academico";
 import { privateQueryKeys } from "@/lib/client/query-keys";
-import { apiClient } from "@/lib/client/api/api-client";
-import { throwApiError } from "@/lib/client/errors";
 import { OFFERING_CACHE_TTL_MS } from "@/lib/shared/planner/cache";
 import { plannerApi } from "@/lib/client/planner/api";
 import {
@@ -49,7 +47,7 @@ import {
   type PlannerOffer,
   type PlanSummary,
 } from "@/lib/shared/planner/types";
-import type { GradeCurricularResponse } from "@/lib/shared/types/curriculo.types";
+import { useGradeCurricular } from "@/lib/client/hooks/use-grade-curricular";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -155,37 +153,16 @@ function PlannerWorkspace() {
   );
   const curriculumCourse = profileCourse;
   const curriculumCourseName = snapshot?.identity.sourceCourse || user?.curso.nome;
-  const grade = useQuery({
-    queryKey: [
-      "planner",
-      "grade",
-      user?.curso.id,
-      curriculumCode,
-      curriculumCourse?.id,
-      curriculumCourseName,
-    ],
-    queryFn: async () => {
-      const params = new URLSearchParams({ cursoId: user?.curso.id ?? "" });
-      if (curriculumCode) {
-        params.set("codigo", curriculumCode);
-        if (curriculumCourse) {
-          params.set("sigaaCourseId", curriculumCourse.id);
-        } else if (curriculumCourseName) {
-          params.set("sigaaCourseName", curriculumCourseName);
-        }
+  const lookup = curriculumCode
+    ? {
+        codigo: curriculumCode,
+        ...(curriculumCourse
+          ? { sigaaCourseId: curriculumCourse.id }
+          : { sigaaCourseName: curriculumCourseName }),
       }
-      const response = await apiClient(`/curriculos/grade?${params}`);
-      if (response.status === 404) {
-        return null;
-      }
-      if (!response.ok) {
-        await throwApiError(response);
-      }
-      return response.json() as Promise<GradeCurricularResponse>;
-    },
-    enabled: Boolean(user?.curso.id),
-    retry: false,
-    staleTime: 300000,
+    : undefined;
+  const grade = useGradeCurricular(user?.curso.id ?? null, lookup, {
+    enabled: !sigaa.isPending && (!curriculumCode || !courses.isPending),
   });
   const identifiedCourse =
     profileCourse ??

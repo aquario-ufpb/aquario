@@ -22,8 +22,9 @@ import {
   usePublicCourses,
   usePublicCurricula,
   usePublicGrade,
+  usePublicCurriculumIdentity,
 } from "@/lib/client/hooks/use-public-curricula";
-import { matchPublicCourse } from "@/lib/shared/planner/course-match";
+import { matchPublicCourse, publicCourseCandidates } from "@/lib/shared/planner/course-match";
 import { applyAcademicCurriculum } from "@/lib/shared/sigaa/curriculum-requirements";
 import { useCurrentUser } from "@/lib/client/hooks/use-usuarios";
 import { PAGE_HEADER_TEXT } from "@/lib/shared/constants/page-header-text";
@@ -54,19 +55,26 @@ export default function GradesCurricularesPage() {
   );
   const selectedPublicId = selectedCursoId?.startsWith("sigaa:") ? selectedCursoId.slice(6) : null;
   const isLoggedIn = !!user;
-  const isOwnCourse =
-    isLoggedIn &&
-    (selectedCursoId === user?.curso?.id ||
-      (!!selectedPublicId && selectedPublicId === profilePublicCourse?.id));
-  const publicIndex = usePublicCurricula(selectedPublicId);
-  const selectedCode =
-    publicCurriculum?.courseId === selectedPublicId
-      ? publicCurriculum.code
-      : isOwnCourse && imported?.payload.curriculum.code
-        ? normalizeCurriculumCode(imported.payload.curriculum.code)
-        : (publicIndex.data?.curricula[0]?.code ?? null);
-  const gradeOptions =
-    isOwnCourse && imported?.payload.curriculum.code
+  const ownCandidates = publicCourseCandidates(
+    publicCourses.data?.courses ?? [],
+    imported?.payload.identity?.sourceCourse || user?.curso?.nome || ""
+  );
+  const knownOtherCourse =
+    !!selectedPublicId &&
+    ownCandidates.length > 0 &&
+    !ownCandidates.some(course => course.id === selectedPublicId);
+  const lookupCourseId = selectedPublicId
+    ? knownOtherCourse
+      ? null
+      : (user?.curso?.id ?? null)
+    : selectedCursoId;
+  const lookupOwnCourse = !!user && lookupCourseId === user.curso.id;
+  const ownLookupReady =
+    !sigaa.isPending &&
+    (!imported?.payload.curriculum.code || !publicCourses.isPending) &&
+    (!selectedPublicId || !publicCourses.isPending);
+  const gradeLookup =
+    lookupOwnCourse && imported?.payload.curriculum.code
       ? {
           codigo: normalizeCurriculumCode(imported.payload.curriculum.code),
           ...(profilePublicCourse
@@ -74,14 +82,61 @@ export default function GradesCurricularesPage() {
             : { sigaaCourseName: imported.payload.identity?.sourceCourse || user?.curso?.nome }),
         }
       : undefined;
-  const localGrade = useGradeCurricular(selectedPublicId ? null : selectedCursoId, gradeOptions);
-  const publicGrade = usePublicGrade(selectedPublicId, selectedCode);
+  const localGrade = useGradeCurricular(lookupCourseId, gradeLookup, {
+    enabled: !lookupOwnCourse || ownLookupReady,
+  });
+  const resolvedOwnPublicId =
+    lookupOwnCourse &&
+    localGrade.data?.source === "SIGAA" &&
+    imported?.payload.curriculum.code &&
+    normalizeCurriculumCode(localGrade.data.curriculoCodigo) ===
+      normalizeCurriculumCode(imported.payload.curriculum.code)
+      ? localGrade.data.publicCourseId
+      : undefined;
+  const needsIdentity =
+    !!selectedPublicId &&
+    lookupOwnCourse &&
+    ownLookupReady &&
+    !localGrade.isPending &&
+    !profilePublicCourse &&
+    !resolvedOwnPublicId &&
+    !!imported?.payload.curriculum.code &&
+    ownCandidates.some(course => course.id === selectedPublicId);
+  const publicIdentity = usePublicCurriculumIdentity(
+    needsIdentity ? ownCandidates : [],
+    imported?.payload.curriculum.code
+      ? normalizeCurriculumCode(imported.payload.curriculum.code)
+      : null
+  );
+  const isOwnCourse =
+    isLoggedIn &&
+    (selectedCursoId === user?.curso?.id ||
+      (!!selectedPublicId &&
+        selectedPublicId ===
+          (profilePublicCourse?.id ?? resolvedOwnPublicId ?? publicIdentity.course?.id)));
+  const publicIndex = usePublicCurricula(selectedPublicId);
+  const selectedCode =
+    publicCurriculum?.courseId === selectedPublicId
+      ? publicCurriculum.code
+      : isOwnCourse && imported?.payload.curriculum.code
+        ? normalizeCurriculumCode(imported.payload.curriculum.code)
+        : (publicIndex.data?.curricula[0]?.code ?? null);
+  const publicGradeReady =
+    !lookupOwnCourse || (ownLookupReady && !localGrade.isPending && !publicIdentity.isPending);
+  const publicGrade = usePublicGrade(selectedPublicId, publicGradeReady ? selectedCode : null);
   const gradeQuery = selectedPublicId ? publicGrade : localGrade;
   const grade = useMemo(
-    () => applyAcademicCurriculum(gradeQuery.data, isOwnCourse ? imported?.payload : null),
-    [gradeQuery.data, imported, isOwnCourse]
+    () =>
+      applyAcademicCurriculum(
+        lookupOwnCourse && !ownLookupReady ? undefined : (gradeQuery.data ?? undefined),
+        isOwnCourse ? imported?.payload : null
+      ),
+    [gradeQuery.data, imported, isOwnCourse, lookupOwnCourse, ownLookupReady]
   );
-  const gradeLoading = gradeQuery.isLoading || (!!selectedPublicId && publicIndex.isLoading);
+  const gradeLoading =
+    (lookupOwnCourse && !ownLookupReady) ||
+    gradeQuery.isLoading ||
+    (!!selectedPublicId && (publicIndex.isLoading || !publicGradeReady));
   const gradeError = gradeQuery.isError || (!!selectedPublicId && publicIndex.isError);
   const retryGrade = () =>
     selectedPublicId && publicIndex.isError ? publicIndex.refetch() : gradeQuery.refetch();
@@ -217,6 +272,15 @@ export default function GradesCurricularesPage() {
         <p role="alert" className="mb-4 text-sm">
           Não foi possível carregar todos os cursos do SIGAA.{" "}
           <button className="underline" onClick={() => void publicCourses.refetch()}>
+            Tentar novamente
+          </button>
+        </p>
+      )}
+      {publicIdentity.isError && (
+        <p role="alert" className="mb-4 text-sm">
+          Não foi possível confirmar o campus do seu currículo. Os status acadêmicos aguardam essa
+          confirmação.{" "}
+          <button className="underline" onClick={() => void publicIdentity.refetch()}>
             Tentar novamente
           </button>
         </p>

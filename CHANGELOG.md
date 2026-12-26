@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Consultas curriculares reutilizam catálogo, índices e relatórios sem caches aninhados ou revalidações duplicadas. Leituras em cache continuam disponíveis durante consultas lentas; há limite de quatro leituras externas por processo.
+- Grades e planejador compartilham consultas, aguardam a identificação acadêmica inicial e cancelam buscas abandonadas. Trocar para a opção pública do próprio curso preserva status/requisitos; co-requisitos sem pré-requisito também aparecem no fluxograma.
 - As contas descartáveis dos testes E2E usam senha aleatória por execução, sem senha fixa no código.
 
 ## [1.13.0] - 2026-11-22

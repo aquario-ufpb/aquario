@@ -1,9 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
-import { apiClient } from "@/lib/client/api/api-client";
-import { throwApiError } from "@/lib/client/errors";
+import { useQuery, useQueries } from "@tanstack/react-query";
 import { plannerApi } from "@/lib/client/planner/api";
 import type { PublicCourse } from "@/lib/shared/planner/types";
-import type { PublicCurriculum, GradeCurricularResponse } from "@/lib/shared/types/curriculo.types";
+import {
+  publicGradeOptions,
+  publicCurriculaOptions,
+} from "@/lib/client/grades-curriculares/queries";
 
 export const usePublicCourses = () =>
   useQuery({
@@ -13,33 +14,27 @@ export const usePublicCourses = () =>
     retry: false,
   });
 export const usePublicCurricula = (courseId: string | null) =>
-  useQuery({
-    queryKey: ["curriculos", "publicos", courseId],
-    queryFn: async () => {
-      const response = await apiClient(
-        `/curriculos/publicos?${new URLSearchParams({ curso: courseId ?? "" })}`
-      );
-      if (!response.ok) {
-        await throwApiError(response);
-      }
-      return response.json() as Promise<{ course: PublicCourse; curricula: PublicCurriculum[] }>;
-    },
-    enabled: !!courseId,
-    staleTime: 86400000,
-    retry: false,
-  });
+  useQuery(publicCurriculaOptions(courseId));
 export const usePublicGrade = (courseId: string | null, code: string | null) =>
-  useQuery({
-    queryKey: ["curriculos", "public-grade", courseId, code],
-    queryFn: async () => {
-      const params = new URLSearchParams({ sigaaCourseId: courseId ?? "", codigo: code ?? "" });
-      const response = await apiClient(`/curriculos/grade?${params}`);
-      if (!response.ok) {
-        await throwApiError(response);
-      }
-      return response.json() as Promise<GradeCurricularResponse>;
-    },
-    enabled: !!courseId && !!code,
-    staleTime: 86400000,
-    retry: false,
+  useQuery(publicGradeOptions(courseId, code));
+
+/** Only published indices participate in identity proof; cache absence is never evidence of another campus. */
+export function usePublicCurriculumIdentity(candidates: PublicCourse[], code: string | null) {
+  const indexes = useQueries({
+    queries: candidates.map(course => publicCurriculaOptions(course.id)),
   });
+  const unresolved = indexes.filter(index => !index.data);
+  const isPending = unresolved.some(index => index.isPending);
+  const isError = unresolved.some(index => index.isError);
+  const matches =
+    !isPending && !isError
+      ? indexes.filter(index => index.data?.curricula.some(curriculum => curriculum.code === code))
+      : [];
+  return {
+    course: matches.length === 1 ? (matches[0].data?.course ?? null) : null,
+    isPending,
+    isError,
+    refetch: () =>
+      Promise.all(indexes.filter(index => index.isError).map(index => index.refetch())),
+  };
+}
