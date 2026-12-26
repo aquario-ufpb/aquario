@@ -1,6 +1,10 @@
 import type { UsuarioWithRelations, UsuarioCreateInput, PapelPlataforma } from "./types";
 import type { OnboardingMetadata } from "@/lib/shared/types";
 
+export type UpdateOwnProfileResult =
+  /** `cursoAnteriorId` só vem quando esta edição trocou o curso. */
+  { cursoAnteriorId: string | null } | "user_not_found" | "curso_not_found" | "sigaa_connected";
+
 export type IUsuariosRepository = {
   /**
    * Create a new user
@@ -81,6 +85,16 @@ export type IUsuariosRepository = {
    * Update user's periodo atual
    */
   updatePeriodoAtual(id: string, periodoAtual: string | null): Promise<void>;
+
+  /**
+   * Edição do próprio perfil, numa transação. O centro acompanha o curso. Com o SIGAA conectado o
+   * curso não muda por aqui: a troca exige a confirmação do próprio SIGAA (course-change).
+   * Disciplinas já marcadas são mantidas.
+   */
+  updateOwnProfile(
+    id: string,
+    data: { nome?: string; cursoId?: string }
+  ): Promise<UpdateOwnProfileResult>;
 
   /**
    * Get user's onboarding metadata
