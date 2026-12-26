@@ -2,10 +2,8 @@ import type { UsuarioWithRelations, UsuarioCreateInput, PapelPlataforma } from "
 import type { OnboardingMetadata } from "@/lib/shared/types";
 
 export type UpdateOwnProfileResult =
-  | "updated"
-  | "user_not_found"
-  | "curso_not_found"
-  | "sigaa_connected";
+  /** `cursoAnteriorId` só vem quando esta edição trocou o curso. */
+  { cursoAnteriorId: string | null } | "user_not_found" | "curso_not_found" | "sigaa_connected";
 
 export type IUsuariosRepository = {
   /**

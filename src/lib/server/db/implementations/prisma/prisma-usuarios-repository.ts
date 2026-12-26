@@ -459,7 +459,7 @@ export class PrismaUsuariosRepository implements IUsuariosRepository {
           ...(curso && { cursoId: curso.id, centroId: curso.centroId }),
         },
       });
-      return "updated";
+      return { cursoAnteriorId: curso ? atual.cursoId : null };
     });
   }
 

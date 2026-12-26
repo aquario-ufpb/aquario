@@ -44,17 +44,22 @@ export async function PATCH(request: Request) {
           );
         }
 
-        const atualizado = await usuariosRepository.findById(usuario.id);
-        if (!atualizado) {
-          return ApiError.userNotFound();
-        }
-        if (atualizado.curso.id !== usuario.curso.id) {
+        // Antes de reler o perfil, com o curso lido na transação: não perde nem atribui errado a troca.
+        if (resultado.cursoAnteriorId) {
           await recordAuditLog(req, usuario, {
             action: "usuario.self_course_changed",
             resourceType: "usuario",
             resourceId: usuario.id,
-            metadata: { previousCursoId: usuario.curso.id, newCursoId: atualizado.curso.id },
+            metadata: {
+              previousCursoId: resultado.cursoAnteriorId,
+              newCursoId: parsed.data.cursoId,
+            },
           });
+        }
+
+        const atualizado = await usuariosRepository.findById(usuario.id);
+        if (!atualizado) {
+          return ApiError.userNotFound();
         }
         return NextResponse.json(formatUserResponse(atualizado));
       } catch (error) {

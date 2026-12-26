@@ -104,7 +104,7 @@ describe("PATCH /api/usuarios/me", () => {
 
   beforeEach(() => {
     usuarioAtual = { id: "u1", papelPlataforma: "USER", curso: { id: "curso-antigo" } };
-    usuariosRepository.updateOwnProfile.mockResolvedValue("updated");
+    usuariosRepository.updateOwnProfile.mockResolvedValue({ cursoAnteriorId: "curso-antigo" });
     usuariosRepository.findById.mockResolvedValue(perfil(CURSO_NOVO));
   });
 
@@ -128,10 +128,17 @@ describe("PATCH /api/usuarios/me", () => {
   });
 
   it("mudar só o nome não registra troca de curso", async () => {
-    usuariosRepository.findById.mockResolvedValue(perfil("curso-antigo"));
+    usuariosRepository.updateOwnProfile.mockResolvedValue({ cursoAnteriorId: null });
 
     expect((await editar({ nome: "Ana Souza" })).status).toBe(200);
     expect(recordAuditLog).not.toHaveBeenCalled();
+  });
+
+  it("registra a troca mesmo se reler o perfil falhar", async () => {
+    usuariosRepository.findById.mockRejectedValue(new Error("fora"));
+
+    expect((await editar({ cursoId: CURSO_NOVO })).status).toBe(500);
+    expect(recordAuditLog).toHaveBeenCalledTimes(1);
   });
 
   it.each([

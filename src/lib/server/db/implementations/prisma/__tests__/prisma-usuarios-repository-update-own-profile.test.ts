@@ -25,7 +25,9 @@ beforeEach(() => {
 
 describe("updateOwnProfile", () => {
   it("troca o curso e leva o centro junto", async () => {
-    await expect(repository.updateOwnProfile("u1", { cursoId: "novo" })).resolves.toBe("updated");
+    await expect(repository.updateOwnProfile("u1", { cursoId: "novo" })).resolves.toEqual({
+      cursoAnteriorId: "antigo",
+    });
 
     expect(tx.usuario.update).toHaveBeenCalledWith({
       where: { id: "u1" },
@@ -47,14 +49,16 @@ describe("updateOwnProfile", () => {
 
     await expect(
       repository.updateOwnProfile("u1", { nome: "Ana", cursoId: "antigo" })
-    ).resolves.toBe("updated");
+    ).resolves.toEqual({ cursoAnteriorId: null });
     expect(tx.usuario.update).toHaveBeenCalledWith({ where: { id: "u1" }, data: { nome: "Ana" } });
   });
 
   it("permite a troca depois de desconectar o SIGAA", async () => {
     tx.sigaaConnection.findUnique.mockResolvedValue({ status: "DISCONNECTED" });
 
-    await expect(repository.updateOwnProfile("u1", { cursoId: "novo" })).resolves.toBe("updated");
+    await expect(repository.updateOwnProfile("u1", { cursoId: "novo" })).resolves.toEqual({
+      cursoAnteriorId: "antigo",
+    });
   });
 
   it("não altera nada se o curso ou a conta não existem", async () => {
