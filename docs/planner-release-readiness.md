@@ -18,7 +18,7 @@ Revisão de 17/12/2026 sobre a `main` em `8f9206e`, usando PostgreSQL descartáv
 
 ## Verificações
 
-- Jest: 1.053 testes em 127 suítes na verificação de 18/12/2026. Vitest: persistência SIGAA, isolamento de salas, orçamento distribuído, onboarding e regressões de ofertas/optativas; dois casos permanecem explicitamente ignorados.
+- Jest: 1.093 testes em 131 suítes na verificação de 26/12/2026. Vitest: 165 testes, incluindo persistência SIGAA, isolamento de salas, orçamento distribuído, onboarding e regressões de ofertas/optativas; dois casos permanecem explicitamente ignorados.
 - Currículo público 692006 de Ciência da Computação em Rio Tinto: endpoint local HTTP 200, 86 componentes, 40 optativas e 31 componentes no nível 0. Navegador confirmou o carregamento automático e o link oficial sem exceções JavaScript; nessa interação, apenas o histórico acadêmico e a oferta foram controlados. A estrutura curricular foi lida pela API real e pelo cache local.
 - Catálogo público com 127 cursos. Verificações reais adicionais: Veterinária/Areia, currículo 532012, 113 componentes; Direito/Santa Rita, 49/012008, 97 componentes. Navegador sem autenticação percorreu os três cursos e trocou para o currículo histórico 0692006; não houve exceções JavaScript ou rolagem horizontal da página em 390 px. Outra interação confirmou a resolução do 692006 a partir de “Ciência da Computação”, sem campus informado.
 - Lint, formatação, TypeScript, migrations e build de produção.

@@ -252,7 +252,9 @@ describe("SIGAA connect dialog", () => {
     expect(screen.getByLabelText("Senha do SIGAA")).not.toBeVisible();
     expect(screen.getByLabelText("Senha do Aquário")).toHaveValue("aquario-password");
     expect(screen.getByLabelText("Senha do Aquário")).not.toBeVisible();
-    expect(screen.getByText(/pode levar até 3 minutos/)).toBeInTheDocument();
+    expect(screen.getByText(/pode levar até 3 minutos/)).toHaveTextContent(
+      "ficam neste formulário para uma nova tentativa"
+    );
 
     await act(async () => {
       resolveReauthentication({

@@ -720,8 +720,8 @@ function SigaaSynchronizationProgress({
       <div className="space-y-3 border-t pt-4">
         <p className="text-xs leading-relaxed text-muted-foreground">
           {mode === "continue_manual"
-            ? "O processo pode levar até 3 minutos. Suas credenciais já foram removidas desta tela e não são salvas. Sair desta etapa não cancela um trabalho que já tenha sido iniciado."
-            : "O processo pode levar até 3 minutos. Mantenha esta janela aberta até concluir. Suas credenciais já foram removidas desta tela e não são salvas."}
+            ? "O processo pode levar até 3 minutos. Suas credenciais não são salvas: ficam neste formulário para uma nova tentativa e são apagadas ao concluir ou sair. Sair desta etapa não cancela um trabalho que já tenha sido iniciado."
+            : "O processo pode levar até 3 minutos. Mantenha esta janela aberta até concluir. Suas credenciais não são salvas: ficam neste formulário para uma nova tentativa e são apagadas ao concluir ou sair."}
         </p>
         {mode === "continue_manual" && (
           <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={onExit}>
