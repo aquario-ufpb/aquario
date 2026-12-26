@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Edição do próprio perfil (API)**: Nova rota autenticada `PATCH /api/usuarios/me` para corrigir o nome ou trocar de curso, usada pelo app. O centro acompanha o curso, o slug e as disciplinas marcadas são mantidos, e a troca de curso vai para o audit log. Com o SIGAA conectado a troca devolve 409, porque continua exigindo a confirmação do próprio SIGAA.
+
 ## [1.13.0] - 2026-11-22
 
 ### Added

@@ -68,6 +68,25 @@ export const mergeFacadeUserSchema = z.object({
 // ---------------------------------------------------------------------------
 
 /**
+ * Edição do próprio perfil (nome e/ou curso). O centro não é aceito: ele vem do curso escolhido,
+ * para que os dois nunca fiquem incoerentes.
+ */
+export const updateOwnProfileSchema = z
+  .object({
+    nome: z
+      .string()
+      .trim()
+      .min(2, "Nome deve ter pelo menos 2 caracteres")
+      .max(120, "Nome deve ter no máximo 120 caracteres")
+      .optional(),
+    cursoId: z.string().uuid("Curso inválido").optional(),
+  })
+  .strict()
+  .refine(data => data.nome !== undefined || data.cursoId !== undefined, {
+    message: "Informe o nome ou o curso",
+  });
+
+/**
  * Replaces the full set of completed disciplines for the current user.
  */
 export const updateCompletedDisciplinasSchema = z.object({
