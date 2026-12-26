@@ -37,6 +37,7 @@ export default function GradesCurricularesPage() {
   const [selectedCursoId, setSelectedCursoId] = useState<string | null>(null);
   const [autoSelected, setAutoSelected] = useState(false);
   const [selectionMode, setSelectionMode] = useState(false);
+  const [showLocalGrade, setShowLocalGrade] = useState(false);
   const [publicCurriculum, setPublicCurriculum] = useState<{
     courseId: string;
     code: string;
@@ -74,7 +75,7 @@ export default function GradesCurricularesPage() {
     (!imported?.payload.curriculum.code || !publicCourses.isPending) &&
     (!selectedPublicId || !publicCourses.isPending);
   const gradeLookup =
-    lookupOwnCourse && imported?.payload.curriculum.code
+    lookupOwnCourse && imported?.payload.curriculum.code && !(showLocalGrade && !selectedPublicId)
       ? {
           codigo: normalizeCurriculumCode(imported.payload.curriculum.code),
           ...(profilePublicCourse
@@ -160,6 +161,7 @@ export default function GradesCurricularesPage() {
   useEffect(() => {
     if (
       authLoading ||
+      cursosLoading ||
       (token && userPending) ||
       autoSelected ||
       selectedCursoId ||
@@ -183,6 +185,7 @@ export default function GradesCurricularesPage() {
     autoSelected,
     selectedCursoId,
     authLoading,
+    cursosLoading,
     token,
     userPending,
   ]);
@@ -417,6 +420,16 @@ export default function GradesCurricularesPage() {
       {selectedCursoId && !gradeLoading && !gradeError && !grade && (
         <div className="text-center py-20 text-muted-foreground">
           <p className="text-lg">Nenhuma grade curricular encontrada para este curso</p>
+          {!selectedPublicId && gradeLookup && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="mt-4"
+              onClick={() => setShowLocalGrade(true)}
+            >
+              Ver grade local
+            </Button>
+          )}
         </div>
       )}
 

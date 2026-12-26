@@ -113,3 +113,12 @@ it("keeps unreadable institutional requirements unknown", () => {
     "unknown"
   );
 });
+it("keeps catalog prerequisites when only a co-requisite was imported", () => {
+  const catalog = {
+    ...grade,
+    disciplinas: [{ ...grade.disciplinas[0], preRequisitos: ["B2"], requisitosConhecidos: true }],
+  };
+  const merged = applyAcademicCurriculum(catalog, snapshot("692006", null)) ?? catalog;
+  expect(merged.disciplinas[0].preRequisitos).toEqual(["B2"]);
+  expect(merged.disciplinas[0].coRequisitoExpressao).toBe("D4");
+});

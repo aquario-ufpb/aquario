@@ -871,3 +871,20 @@ it("waits for academic identity and the public catalog before issuing one curric
   workspace.update();
   expect(apiClient).toHaveBeenCalledTimes(1);
 });
+
+it("does not claim SIGAA lacks a structure that was never queried without a curriculum code", async () => {
+  currentSnapshot = null;
+  jest
+    .mocked(useCurrentUser)
+    .mockReturnValue({ data: { curso: { id: "local", nome: "Course 1" } } } as ReturnType<
+      typeof useCurrentUser
+    >);
+  jest
+    .mocked(apiClient)
+    .mockImplementation(() => Promise.resolve({ status: 404, ok: false } as Response));
+  renderWorkspace();
+  expect(
+    await screen.findByText(/Seu curso ainda não tem um currículo no catálogo local/)
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/consulta pública do SIGAA|buscar a estrutura no SIGAA/)).toBeNull();
+});

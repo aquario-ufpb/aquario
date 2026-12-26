@@ -817,9 +817,10 @@ function PlannerWorkspace() {
           {curriculumCode
             ? `O currículo ${curriculumCode} ainda não está no catálogo local.`
             : "Seu curso ainda não tem um currículo no catálogo local."}{" "}
-          {curriculumCourse || curriculumCourseName
-            ? "A estrutura também não foi encontrada na consulta pública do SIGAA."
-            : "Confirme o curso e campus abaixo para buscar a estrutura no SIGAA."}{" "}
+          {curriculumCode &&
+            (curriculumCourse || curriculumCourseName
+              ? "A estrutura também não foi encontrada na consulta pública do SIGAA. "
+              : "Confirme o curso e campus abaixo para buscar a estrutura no SIGAA. ")}
           O planejador usa os dados acadêmicos disponíveis; requisitos ausentes ficam a verificar.
         </p>
       )}

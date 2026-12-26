@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Consultas curriculares reutilizam catálogo, índices e relatórios sem caches aninhados ou revalidações duplicadas. Leituras em cache continuam disponíveis durante consultas lentas; há limite de quatro leituras externas por processo.
 - Grades e planejador compartilham consultas, aguardam a identificação acadêmica inicial e cancelam buscas abandonadas. Trocar para a opção pública do próprio curso preserva status/requisitos; co-requisitos sem pré-requisito também aparecem no fluxograma.
 - As contas descartáveis dos testes E2E usam senha aleatória por execução, sem senha fixa no código.
+- Campos de senha exibidos com "Mostrar senha" voltam a ficar ocultos ao enviar o formulário, sem apagar o que foi digitado.
+- A grade curricular espera o catálogo local antes de escolher o curso inicial, abrindo no curso do aluno mesmo quando o catálogo público chega primeiro.
+- Falha ou fila cheia na consulta de campi homônimos não deixa mais rejeições sem tratamento no servidor.
+- Quando o currículo importado não é encontrado, a grade oferece "Ver grade local"; sem código de currículo, o planejador não afirma que o SIGAA não tem a estrutura.
 
 ## [1.13.0] - 2026-11-22
 

@@ -125,8 +125,15 @@ describe("SIGAA connect dialog", () => {
       await user.type(screen.getByLabelText("Usuário do SIGAA"), "student");
       await user.type(screen.getByLabelText("Senha do SIGAA"), "transient-sigaa-password");
       await user.type(screen.getByLabelText("Senha do Aquário"), "transient-aquario-password");
+      for (const reveal of screen.getAllByRole("button", { name: "Mostrar senha" })) {
+        await user.click(reveal);
+      }
+      expect(screen.getByLabelText("Senha do SIGAA")).toHaveAttribute("type", "text");
+      expect(screen.getByLabelText("Senha do Aquário")).toHaveAttribute("type", "text");
       await user.click(screen.getByRole("button", { name: "Conectar e sincronizar" }));
       expect(await screen.findByRole("alert")).toHaveTextContent("Tentativa recusada");
+      expect(screen.getByLabelText("Senha do SIGAA")).toHaveAttribute("type", "password");
+      expect(screen.getByLabelText("Senha do Aquário")).toHaveAttribute("type", "password");
       expect(screen.getByLabelText("Usuário do SIGAA")).toHaveValue("student");
       expect(screen.getByLabelText("Senha do SIGAA")).toHaveValue("transient-sigaa-password");
       expect(screen.getByLabelText("Senha do Aquário")).toHaveValue("transient-aquario-password");

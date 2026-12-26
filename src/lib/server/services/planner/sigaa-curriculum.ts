@@ -76,7 +76,10 @@ export async function resolvePublicSigaaCurriculum(code: string, courseName: str
   if (!candidates.length || candidates.length > 4) {
     return null;
   }
-  const indexes = await Promise.all(candidates.map(course => getPublicSigaaCurricula(course.id)));
+  // async: a synchronous failure must not leave the earlier lookups without a handler.
+  const indexes = await Promise.all(
+    candidates.map(async course => await getPublicSigaaCurricula(course.id))
+  );
   const matches = indexes.filter(index =>
     index?.curricula.some(item => item.code === normalizeCurriculumCode(code))
   );

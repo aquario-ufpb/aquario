@@ -10,6 +10,7 @@ import {
   usePublicGrade,
   usePublicCurriculumIdentity,
 } from "@/lib/client/hooks/use-public-curricula";
+import { useAllCursos } from "@/lib/client/hooks/use-admin-cursos";
 import { useGradeCurricular } from "@/lib/client/hooks/use-grade-curricular";
 
 jest.mock("@/lib/client/hooks/use-public-curricula", () => ({
@@ -22,14 +23,7 @@ jest.mock("@/lib/client/hooks/use-sigaa", () => ({ useOwnSigaaAcademicState: jes
 jest.mock("@/contexts/auth-context", () => ({ useAuth: jest.fn() }));
 jest.mock("@/lib/client/hooks/use-usuarios", () => ({ useCurrentUser: jest.fn() }));
 jest.mock("@/lib/client/hooks/use-grade-curricular", () => ({ useGradeCurricular: jest.fn() }));
-jest.mock("@/lib/client/hooks/use-admin-cursos", () => ({
-  useAllCursos: () => ({
-    data: [
-      { id: "cc", nome: "Ciência da Computação" },
-      { id: "ec", nome: "Engenharia da Computação" },
-    ],
-  }),
-}));
+jest.mock("@/lib/client/hooks/use-admin-cursos", () => ({ useAllCursos: jest.fn() }));
 jest.mock("@/lib/client/hooks/use-calendario-academico", () => ({ useSemestreAtivo: () => ({}) }));
 jest.mock("@/lib/client/hooks/use-disciplinas-concluidas", () => ({
   useDisciplinasConcluidas: () => ({}),
@@ -47,6 +41,7 @@ jest.mock("@/components/pages/grades-curriculares/curso-selector", () => ({
     <>
       <button onClick={() => onSelect("cc")}>Escolher CC</button>
       <button onClick={() => onSelect("sigaa:1626786")}>Escolher Rio Tinto</button>
+      <button onClick={() => onSelect("sigaa:1626669")}>Escolher João Pessoa</button>
     </>
   ),
 }));
@@ -56,6 +51,12 @@ const publicCurriculaMock = jest.mocked(usePublicCurricula);
 const publicGradeMock = jest.mocked(usePublicGrade);
 beforeEach(() => {
   jest.clearAllMocks();
+  (useAllCursos as jest.Mock).mockReturnValue({
+    data: [
+      { id: "cc", nome: "Ciência da Computação" },
+      { id: "ec", nome: "Engenharia da Computação" },
+    ],
+  });
   jest
     .mocked(usePublicCurriculumIdentity)
     .mockReturnValue({ course: null, isPending: false, isError: false, refetch: jest.fn() });
@@ -282,6 +283,10 @@ it("preserves the student's imported progress when a curriculum code resolves an
   expect(graphProps().completedDisciplinaIds.has("sigaa:A1")).toBe(true);
   expect(graphProps().disciplinas[0].preRequisitos).toEqual(["B2"]);
   expect(graphProps().onMarcarDisciplina).toBeUndefined();
+  fireEvent.click(screen.getByRole("button", { name: "Escolher João Pessoa" }));
+  expect(graphProps().completedDisciplinaIds).toBeUndefined();
+  fireEvent.click(screen.getByRole("button", { name: "Escolher Rio Tinto" }));
+  expect(graphProps().completedDisciplinaIds.has("sigaa:A1")).toBe(true);
   // A different academic identity must not inherit the previous student's ownership.
   (useCurrentUser as jest.Mock).mockReturnValue({
     data: { curso: { id: "ec", nome: "Engenharia da Computação" } },
@@ -369,4 +374,53 @@ it("retains ownership and imported progress for a rich local curriculum whose ca
     ]),
     "692006"
   );
+});
+
+it("aguarda o catálogo local antes de escolher, mesmo com o catálogo público já carregado", () => {
+  (useAuth as jest.Mock).mockReturnValue({ token: "session", isLoading: false });
+  (useCurrentUser as jest.Mock).mockReturnValue({
+    data: { curso: { id: "ec", nome: "Engenharia da Computação" } },
+  });
+  publicCoursesMock.mockReturnValue({
+    data: {
+      courses: [{ id: "1", name: "ADMINISTRAÇÃO", campus: "João Pessoa", modality: "Presencial" }],
+    },
+  } as ReturnType<typeof usePublicCourses>);
+  (useAllCursos as jest.Mock).mockReturnValue({ data: undefined, isLoading: true });
+  const { rerender } = render(<GradesCurricularesPage />);
+  expect(useGradeCurricular).toHaveBeenLastCalledWith(null, undefined, { enabled: true });
+  (useAllCursos as jest.Mock).mockReturnValue({
+    data: [
+      { id: "adm", nome: "Administração" },
+      { id: "ec", nome: "Engenharia da Computação" },
+    ],
+    isLoading: false,
+  });
+  rerender(<GradesCurricularesPage />);
+  expect(useGradeCurricular).toHaveBeenLastCalledWith("ec", undefined, { enabled: true });
+});
+
+it("oferece a grade local quando o currículo importado não é encontrado", () => {
+  (useAuth as jest.Mock).mockReturnValue({ token: "session", isLoading: false });
+  (useCurrentUser as jest.Mock).mockReturnValue({
+    data: { curso: { id: "ec", nome: "Engenharia da Computação" } },
+  });
+  (useOwnSigaaAcademicState as jest.Mock).mockReturnValue({
+    data: { snapshot: { payload: { curriculum: { code: "999999", components: [] } } } },
+  });
+  const local = {
+    curriculoId: "local",
+    curriculoCodigo: "492016",
+    cursoId: "ec",
+    cursoNome: "EC",
+    disciplinas: [],
+  };
+  (useGradeCurricular as jest.Mock).mockImplementation((_id, lookup) => ({
+    data: lookup ? null : local,
+  }));
+  render(<GradesCurricularesPage />);
+  fireEvent.click(screen.getByRole("button", { name: "Ver grade local" }));
+  expect(useGradeCurricular).toHaveBeenLastCalledWith("ec", undefined, { enabled: true });
+  expect((CurriculumGraph as jest.Mock).mock.calls.at(-1)[0].curriculoCodigo).toBe("492016");
+  expect(screen.getByText(/A importação usa o currículo 999999/)).toBeTruthy();
 });

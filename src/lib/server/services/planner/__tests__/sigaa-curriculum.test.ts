@@ -136,3 +136,24 @@ it("resolves shared names by exact code without rereading the chosen index", asy
   expect(fetchPage).toHaveBeenCalledTimes(3);
   expect(cache.nested()).toBe(0);
 });
+it("handles every campus lookup when the second one finds the queue full", async () => {
+  const courses = ["1", "2", "3"].map(id => ({ ...course, id, name: "OUTRO CURSO" }));
+  const campuses = ["4", "5"].map(id => ({ ...course, id }));
+  jest.mocked(getPublicSigaaCourses).mockResolvedValue([...courses, ...campuses]);
+  const rejects: ((error: Error) => void)[] = [];
+  fetchPage.mockImplementation(
+    () => new Promise<Response>((_resolve, reject) => rejects.push(reject))
+  );
+  const unhandled = jest.fn();
+  process.on("unhandledRejection", unhandled);
+  const running = courses.map(item => getPublicSigaaCurricula(item.id).catch(() => null));
+  await tick();
+  await expect(resolvePublicSigaaCurriculum("692006", "Ciência da Computação")).rejects.toThrow(
+    "SIGAA_CURRICULUM_BUSY"
+  );
+  rejects.forEach(reject => reject(new Error("timeout")));
+  await Promise.all(running);
+  await tick();
+  process.off("unhandledRejection", unhandled);
+  expect(unhandled).not.toHaveBeenCalled();
+});
