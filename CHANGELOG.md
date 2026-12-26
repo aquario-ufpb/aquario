@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.12.4] - 2026-12-26
+
+### Added
+- **Edição do próprio perfil (API)**: Nova rota autenticada `PATCH /api/usuarios/me` para corrigir o nome ou trocar de curso, usada pelo app. O centro acompanha o curso, o slug e as disciplinas marcadas são mantidos, e a troca de curso vai para o audit log.
+
+Hotfix a partir da v1.12.3: leva à produção só a edição do próprio perfil. Não inclui o que ainda não foi lançado na `main`.
+
 ## [1.12.3] - 2026-11-22
 
 ### Added

@@ -1,5 +1,8 @@
 import { prisma } from "@/lib/server/db/prisma";
-import type { IUsuariosRepository } from "@/lib/server/db/interfaces/usuarios-repository.interface";
+import type {
+  IUsuariosRepository,
+  UpdateOwnProfileResult,
+} from "@/lib/server/db/interfaces/usuarios-repository.interface";
 import type {
   UsuarioWithRelations,
   UsuarioCreateInput,
@@ -381,6 +384,41 @@ export class PrismaUsuariosRepository implements IUsuariosRepository {
     await prisma.usuario.update({
       where: { id },
       data: { periodoAtual },
+    });
+  }
+
+  updateOwnProfile(
+    id: string,
+    { nome, cursoId }: { nome?: string; cursoId?: string }
+  ): Promise<UpdateOwnProfileResult> {
+    return prisma.$transaction(async tx => {
+      // Trava a conta para que duas edições simultâneas não misturem curso e centro.
+      const [atual] = await tx.$queryRaw<Array<{ cursoId: string }>>`
+        SELECT "cursoId" FROM "Usuario" WHERE "id" = ${id} FOR UPDATE
+      `;
+      if (!atual) {
+        return "user_not_found";
+      }
+
+      let curso: { id: string; centroId: string } | null = null;
+      if (cursoId && cursoId !== atual.cursoId) {
+        curso = await tx.curso.findUnique({
+          where: { id: cursoId },
+          select: { id: true, centroId: true },
+        });
+        if (!curso) {
+          return "curso_not_found";
+        }
+      }
+
+      await tx.usuario.update({
+        where: { id },
+        data: {
+          ...(nome !== undefined && { nome }),
+          ...(curso && { cursoId: curso.id, centroId: curso.centroId }),
+        },
+      });
+      return "updated";
     });
   }
 
