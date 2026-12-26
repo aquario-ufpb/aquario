@@ -1,6 +1,8 @@
 import type { UsuarioWithRelations, UsuarioCreateInput, PapelPlataforma } from "./types";
 import type { OnboardingMetadata } from "@/lib/shared/types";
 
+export type UpdateOwnProfileResult = "updated" | "user_not_found" | "curso_not_found";
+
 export type IUsuariosRepository = {
   /**
    * Create a new user
@@ -81,6 +83,15 @@ export type IUsuariosRepository = {
    * Update user's periodo atual
    */
   updatePeriodoAtual(id: string, periodoAtual: string | null): Promise<void>;
+
+  /**
+   * Edição do próprio perfil, numa transação. O centro acompanha o curso.
+   * Disciplinas já marcadas são mantidas.
+   */
+  updateOwnProfile(
+    id: string,
+    data: { nome?: string; cursoId?: string }
+  ): Promise<UpdateOwnProfileResult>;
 
   /**
    * Get user's onboarding metadata

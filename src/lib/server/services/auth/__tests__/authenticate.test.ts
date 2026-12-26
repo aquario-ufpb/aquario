@@ -56,6 +56,7 @@ function makeMockRepo(usuario: UsuarioWithRelations | null = null): IUsuariosRep
     updateCurso: jest.fn(),
     updateSlug: jest.fn(),
     updatePeriodoAtual: jest.fn(),
+    updateOwnProfile: jest.fn(),
     getOnboardingMetadata: jest.fn(),
     updateOnboardingMetadata: jest.fn(),
     clearOnboardingMetadata: jest.fn(),
