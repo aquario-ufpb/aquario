@@ -12,6 +12,7 @@ import {
   createOwnMembershipSchema,
   updateOwnMembershipSchema,
   onboardingPatchSchema,
+  updateOwnProfileSchema,
   updatePeriodoSchema,
   updatePhotoSchema,
   saveSemestreDisciplinasSchema,
@@ -1030,6 +1031,44 @@ export function registerUsuariosPaths(registry: OpenAPIRegistry, schemas: Common
       },
       ...errorResponses([400, 404], {
         404: { message: "Disciplina do semestre não encontrada", code: "NOT_FOUND" },
+      }),
+    },
+  });
+
+  // ============================================================================
+  // PATCH /usuarios/me (edição do próprio perfil)
+  // ============================================================================
+  registry.registerPath({
+    method: "patch",
+    path: "/usuarios/me",
+    tags: ["Usuários"],
+    summary: "Editar o próprio nome ou curso",
+    description:
+      "Atualiza o nome e/ou o curso do usuário autenticado. O centro acompanha o curso escolhido, o slug não muda e as disciplinas já marcadas são mantidas. Com o SIGAA conectado, a troca de curso devolve 409: nesse caso ela é feita pela sincronização do SIGAA.",
+    security: [{ bearerAuth: [] }],
+    request: {
+      body: {
+        required: true,
+        content: {
+          "application/json": {
+            schema: updateOwnProfileSchema,
+            example: { nome: "João Silva", cursoId: "550e8400-e29b-41d4-a716-446655440000" },
+          },
+        },
+      },
+    },
+    responses: {
+      200: {
+        description: "Perfil atualizado.",
+        content: { "application/json": { schema: userProfileSchema } },
+      },
+      ...errorResponses([400, 404, 409, 500], {
+        404: { message: "Curso não encontrado", code: "NOT_FOUND" },
+        409: {
+          message:
+            "Seu curso vem do SIGAA conectado. Para trocar, sincronize o SIGAA no site ou desconecte-o antes.",
+          code: "CONFLICT",
+        },
       }),
     },
   });
