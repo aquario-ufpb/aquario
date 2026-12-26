@@ -7,8 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-- **Edição do próprio perfil (API)**: Nova rota autenticada `PATCH /api/usuarios/me` para corrigir o nome ou trocar de curso, usada pelo app. O centro acompanha o curso, o slug e as disciplinas marcadas são mantidos, e a troca de curso vai para o audit log. Com o SIGAA conectado a troca devolve 409, porque continua exigindo a confirmação do próprio SIGAA.
+### Changed
+- **Edição do próprio perfil com SIGAA conectado**: `PATCH /api/usuarios/me` (lançada na 1.12.4) devolve 409 na troca de curso de quem tem o SIGAA conectado, porque ela continua exigindo a confirmação do próprio SIGAA.
 
 ## [1.13.0] - 2026-11-22
 
@@ -68,6 +68,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Limite da busca**: O teto de disciplinas incide após filtros e identificação das opções viáveis, evitando bloquear currículos grandes com poucas ofertas aproveitáveis.
 - **Simulação e cenários**: Correquisitos atendidos por aprovação simulada tornam a combinação condicional. Operações de salvar/carregar/excluir cenários são mutuamente bloqueadas para preservar a identidade do rascunho.
 - **Aulas aos domingos**: Grades semanal/mobile e conflitos incluem domingo quando há aula, sem omitir encontros aceitos pelo parser.
+
+## [1.12.4] - 2026-12-26
+
+### Added
+- **Edição do próprio perfil (API)**: Nova rota autenticada `PATCH /api/usuarios/me` para corrigir o nome ou trocar de curso, usada pelo app. O centro acompanha o curso, o slug e as disciplinas marcadas são mantidos, e a troca de curso vai para o audit log.
+
+Hotfix a partir da v1.12.3: leva à produção só a edição do próprio perfil. Não inclui o que ainda não foi lançado na `main`.
 
 ## [1.12.3] - 2026-11-22
 
