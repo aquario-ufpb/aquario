@@ -40,7 +40,7 @@ export function SigaaConnectNudgeCard({ onConnect, onDismiss }: SigaaConnectNudg
           className={cn(
             "fixed left-4 right-4 top-[50%] z-50 grid w-auto max-w-[400px] translate-y-[-50%] gap-0 rounded-3xl border border-sky-200 bg-white p-6 shadow-[0_24px_60px_rgba(15,23,42,0.25)]",
             "dark:border-sky-800 dark:bg-slate-900",
-            "[animation-duration:260ms] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] sm:left-[50%] sm:right-auto sm:w-full sm:-translate-x-1/2",
+            "data-[state=open]:[animation-duration:260ms] data-[state=closed]:[animation-duration:260ms] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] sm:left-[50%] sm:right-auto sm:w-full sm:-translate-x-1/2",
             "motion-safe:ease-out"
           )}
         >
