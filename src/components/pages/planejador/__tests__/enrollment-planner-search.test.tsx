@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, configure, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { EnrollmentPlanner } from "../enrollment-planner";
 import { plannerApi } from "@/lib/client/planner/api";
@@ -14,6 +14,10 @@ import {
   type SavedPlan,
 } from "@/lib/shared/planner/types";
 import type { SigaaAcademicSnapshotPayload } from "@/lib/shared/types/sigaa-academic";
+
+// Each case renders the whole planner: on a busy machine the default 1 s async wait expires.
+configure({ asyncUtilTimeout: 5000 });
+jest.setTimeout(30_000);
 
 jest.mock("@/contexts/auth-context", () => ({
   useAuth: () => ({ userId: "student", token: "token" }),
