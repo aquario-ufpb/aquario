@@ -1,3 +1,4 @@
+import { asKnownRoot } from "./blocking-analysis";
 import { buildRequirementGraph } from "./requirement-graph";
 import { checkRequirement, normalizeCode, remainingRequirement } from "./requirements";
 import type { PlannerGoal } from "./types";
@@ -6,7 +7,9 @@ import type { PlannerGoal } from "./types";
 export function rankProgressRecommendations(
   goals: PlannerGoal[],
   completedCodes: string[],
-  candidateCodes: string[]
+  candidateCodes: string[],
+  /** Descendants to count; the others (hidden optionals) still carry the paths to them. */
+  countedCodes?: string[]
 ) {
   const done = new Set([
     ...completedCodes.map(normalizeCode),
@@ -16,12 +19,16 @@ export function rankProgressRecommendations(
   // An OR already satisfied must not create a false path through that prerequisite.
   const graph = buildRequirementGraph(
     normalized.map(goal => ({
-      ...goal,
+      ...asKnownRoot(goal),
       prerequisite: remainingRequirement(goal.prerequisite, done),
     }))
   );
   const pending = normalized.filter(goal => !done.has(goal.code) && goal.priority !== "exclude");
-  const reliable = pending.filter(goal => !graph.missing(goal, done).uncertain);
+  const counted = countedCodes && new Set(countedCodes.map(normalizeCode));
+  const reliable = pending.filter(
+    goal =>
+      (!counted || counted.has(goal.code)) && !graph.missing(asKnownRoot(goal), done).uncertain
+  );
   const candidates = new Set(candidateCodes.map(normalizeCode));
   return pending
     .filter(

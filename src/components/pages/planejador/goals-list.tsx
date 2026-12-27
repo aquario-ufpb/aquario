@@ -114,12 +114,15 @@ function PriorityRow({
 }
 export function GoalsList({
   goals,
+  graphGoals = goals,
   completedCodes,
   order,
   onOrder,
   onPriority,
 }: {
   goals: PlannerGoal[];
+  /** Full curriculum, including goals hidden from the list, for dependency paths. */
+  graphGoals?: PlannerGoal[];
   completedCodes: string[];
   order: string[];
   onOrder: (order: string[]) => void;
@@ -149,11 +152,12 @@ export function GoalsList({
   const recommendation = useMemo(
     () =>
       rankProgressRecommendations(
-        goals,
+        graphGoals,
         completedKey.split(",").filter(Boolean),
-        recommendationCodes.split(",")
+        recommendationCodes.split(","),
+        goals.map(goal => goal.code)
       )[0],
-    [goals, completedKey, recommendationCodes]
+    [goals, graphGoals, completedKey, recommendationCodes]
   );
   const move = (from: number, to: number) =>
     onOrder(

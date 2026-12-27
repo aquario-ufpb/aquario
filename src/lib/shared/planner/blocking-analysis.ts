@@ -34,6 +34,15 @@ const item = (goal: PlannerGoal): BlockingItem => ({
   optional: goal.curricularRequired === false,
 });
 
+const isUnregistered = (goal: PlannerGoal) =>
+  !goal.requirementsKnown && !goal.prerequisite && !goal.corequisite;
+/**
+ * Inside a requirement graph an unregistered root is a known ancestor, otherwise every discipline
+ * that descends from it would be uncertain.
+ */
+export const asKnownRoot = (goal: PlannerGoal): PlannerGoal =>
+  isUnregistered(goal) ? { ...goal, requirementsKnown: true } : goal;
+
 /** What happens to each pending discipline if the selection S is approved this term. */
 export function analyzeBlocking({
   goals,
@@ -45,14 +54,7 @@ export function analyzeBlocking({
   // Deliberate divergence from the schedule solver, which is more conservative: a discipline with
   // no registered requirement counts as "Disponível agora" here (the UI flags it with a badge).
   // A corequisite we could not read is a pending requirement, not an absent one.
-  const isUnregistered = (goal: PlannerGoal) =>
-    !goal.requirementsKnown && !goal.prerequisite && !goal.corequisite;
-  // Same rule inside the graph: an unregistered root is a known ancestor, otherwise every
-  // discipline that descends from it would be reported as "A verificar".
-  const graph = buildRequirementGraph(
-    goals.map(goal => (isUnregistered(goal) ? { ...goal, requirementsKnown: true } : goal)),
-    { uncertainAny: true }
-  );
+  const graph = buildRequirementGraph(goals.map(asKnownRoot), { uncertainAny: true });
   const projection = simulateApprovals(goals, assumedPassedCodes);
   const done = new Set(
     [

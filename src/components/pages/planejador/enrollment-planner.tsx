@@ -1352,6 +1352,7 @@ function PlannerWorkspace() {
                   }))
                 }
                 goals={priorityGoals}
+                graphGoals={simulation.goals}
                 completedCodes={
                   assumePassed
                     ? [...academic.completedCodes, ...simulation.assumedPassedCodes]

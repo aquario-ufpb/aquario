@@ -72,3 +72,16 @@ it("recommends indirect progress without reordering manual priorities", () => {
   expect(screen.getByText(/Para avançar no curso:/)).toHaveTextContent("Disciplina S1");
   expect(screen.getByText(/Abre caminho para/)).toHaveTextContent("3 disciplinas pendentes");
 });
+
+it("recommends a path that crosses an optional hidden from the list", () => {
+  const make = (code: string, prerequisite: string | null) => ({
+    ...goal(code, 1),
+    prerequisite: prerequisite ? { kind: "code" as const, code: prerequisite } : null,
+  });
+  const goals = [make("A1", null), make("B1", "X1")];
+  render(
+    <GoalsList {...props} goals={goals} graphGoals={[...goals, make("X1", "A1")]} order={[]} />
+  );
+  expect(screen.getByText(/Para avançar no curso:/)).toHaveTextContent("Disciplina A1");
+  expect(screen.getByText(/Abre caminho para/)).toHaveTextContent("1 disciplina");
+});

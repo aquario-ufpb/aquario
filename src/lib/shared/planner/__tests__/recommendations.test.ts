@@ -88,3 +88,14 @@ it("prioritizes required progress over a large optional-only tree and respects e
     )[0].goal.code
   ).toBe("B1");
 });
+it("keeps descendants of a root with no registered prerequisite", () => {
+  const goals = [goal("A1", null, { requirementsKnown: false }), goal("B1", "A1")];
+  expect(rankProgressRecommendations(goals, [], ["A1"])[0]).toMatchObject({ total: 1 });
+});
+it("follows paths through uncounted optionals without counting them", () => {
+  const goals = [goal("A1"), goal("X1", "A1", { curricularRequired: false }), goal("B1", "X1")];
+  expect(rankProgressRecommendations(goals, [], ["A1"], ["A1", "B1"])[0]).toMatchObject({
+    total: 1,
+    required: 1,
+  });
+});
