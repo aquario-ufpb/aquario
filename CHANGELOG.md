@@ -25,6 +25,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A grade curricular espera o catálogo local antes de escolher o curso inicial, abrindo no curso do aluno mesmo quando o catálogo público chega primeiro.
 - Falha ou fila cheia na consulta de campi homônimos não deixa mais rejeições sem tratamento no servidor.
 - Quando o currículo importado não é encontrado, a grade oferece "Ver grade local"; sem código de currículo, o planejador não afirma que o SIGAA não tem a estrutura.
+- A recomendação "Para avançar no curso" passa a seguir caminhos que cruzam optativas ocultas e disciplinas sem requisito registrado.
+- Na análise de bloqueios, as atrasadas mostram cinco itens inicialmente, e o nome acessível de "Mostrar mais/menos" começa pelo texto visível.
+- O onboarding espera a resposta da alocação antes de avançar, sem trocar a etapa que está sendo preenchida quando as turmas chegam.
+- A seleção em lote da grade é mantida quando o salvamento é recusado ou falha.
+- O aviso de conexão do SIGAA usa a duração de animação prevista (260 ms).
 
 ## [1.13.0] - 2026-11-22
 
