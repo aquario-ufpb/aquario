@@ -107,9 +107,12 @@ export function TurmasStep({ onComplete, isMutating, paasAvailable }: TurmasStep
 
   if (isPaasLoading) {
     return (
-      <p role="status" className="py-8 text-center text-sm text-muted-foreground">
-        Carregando turmas…
-      </p>
+      <div className="space-y-2">
+        <h2 className="text-pretty text-xl font-bold">Selecionar Turmas</h2>
+        <p role="status" className="text-sm text-muted-foreground">
+          Carregando turmas…
+        </p>
+      </div>
     );
   }
 
