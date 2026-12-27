@@ -94,7 +94,14 @@ export const useOnboarding = () => {
     semesterMetadata?.cursando &&
     !semesterMetadata.turmas
   );
-  const { data: paasData } = usePaasCalendar(user?.centro?.sigla, needsAllocation);
+  const { data: paasData, isFetched: isPaasFetched } = usePaasCalendar(
+    user?.centro?.sigla,
+    needsAllocation
+  );
+  // Until the first answer we do not know whether "turmas" comes next. Holding that step (it shows
+  // its own loading state) avoids replacing a later form the student is already filling in.
+  // isFetched stays true after a failure, so a background retry never pulls the flow back.
+  const isAllocationPending = needsAllocation && !isPaasFetched;
 
   const updateMutation = useMutation({
     mutationFn: (data: Partial<OnboardingMetadata>) => {
@@ -188,7 +195,11 @@ export const useOnboarding = () => {
     }
 
     // 5. Turmas (per-semester, only if cursando is done/skipped and PAAS available)
-    if (semNome && semesterMeta?.cursando && (semesterMeta.turmas || paasAvailable)) {
+    if (
+      semNome &&
+      semesterMeta?.cursando &&
+      (semesterMeta.turmas || paasAvailable || isAllocationPending)
+    ) {
       allSteps.push({
         id: "turmas",
         ...STEP_DEFINITIONS.turmas,
@@ -227,6 +238,7 @@ export const useOnboarding = () => {
     semestreAtivo,
     user?.periodoAtual,
     paasAvailable,
+    isAllocationPending,
     isInsideSemester,
   ]);
 

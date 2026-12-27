@@ -35,7 +35,7 @@ type TurmasStepProps = {
 export function TurmasStep({ onComplete, isMutating, paasAvailable }: TurmasStepProps) {
   const { data: user } = useCurrentUser();
   const { data: semestreData } = useDisciplinasSemestreAtivo();
-  const { data: paasData } = usePaasCalendar(user?.centro?.sigla);
+  const { data: paasData, isLoading: isPaasLoading } = usePaasCalendar(user?.centro?.sigla);
   const patchMutation = usePatchDisciplinaSemestre();
 
   const allPaasClasses = useMemo(() => {
@@ -104,6 +104,14 @@ export function TurmasStep({ onComplete, isMutating, paasAvailable }: TurmasStep
     },
     [patchMutation]
   );
+
+  if (isPaasLoading) {
+    return (
+      <p role="status" className="py-8 text-center text-sm text-muted-foreground">
+        Carregando turmas…
+      </p>
+    );
+  }
 
   if (!paasAvailable) {
     return (

@@ -46,6 +46,7 @@ vi.mock("@/lib/client/hooks/use-calendario-academico", () => ({
 vi.mock("@/lib/client/hooks/use-paas-calendar", () => ({
   usePaasCalendar: vi.fn(() => ({
     data: { description: "2025.1" },
+    isFetched: true,
   })),
 }));
 
@@ -100,6 +101,7 @@ describe("useOnboarding", () => {
 
     mockUsePaasCalendar.mockReturnValue({
       data: { description: "2025.1" },
+      isFetched: true,
     } as ReturnType<typeof usePaasCalendar>);
   });
 
@@ -124,6 +126,27 @@ describe("useOnboarding", () => {
     const { result } = renderHookWithProviders(() => useOnboarding());
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(mockUsePaasCalendar).toHaveBeenLastCalledWith("CI", true);
+  });
+
+  it("holds the turma step until the allocation request settles", async () => {
+    mockGetMetadata.mockResolvedValue(
+      freshMetadata({
+        welcome: { completedAt: "2025-01-01T00:00:00.000Z" },
+        sigaa: { completedAt: "2025-01-01T00:00:00.000Z" },
+        periodo: { completedAt: "2025-01-01T00:00:00.000Z" },
+        concluidas: { completedAt: "2025-01-01T00:00:00.000Z" },
+        flowVersion: 2,
+        semesters: { "2025.1": { cursando: { completedAt: "2025-01-01T00:00:00.000Z" } } },
+      })
+    );
+    mockUsePaasCalendar.mockReturnValue({ isFetched: false } as ReturnType<typeof usePaasCalendar>);
+    const { result, rerender } = renderHookWithProviders(() => useOnboarding());
+    await waitFor(() => expect(result.current.currentStep?.id).toBe("turmas"));
+
+    // Failed request: the flow moves on.
+    mockUsePaasCalendar.mockReturnValue({ isFetched: true } as ReturnType<typeof usePaasCalendar>);
+    rerender();
+    expect(result.current.currentStep?.id).toBe("entidades");
   });
 
   it("recognizes the semester in SACI's published allocation description", async () => {
@@ -270,6 +293,7 @@ describe("useOnboarding", () => {
     it("hides turmas step when PAAS is not available", async () => {
       mockUsePaasCalendar.mockReturnValue({
         data: { description: "2024.2" }, // different from semester
+        isFetched: true,
       } as ReturnType<typeof usePaasCalendar>);
 
       const meta = freshMetadata({
