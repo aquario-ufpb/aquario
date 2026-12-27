@@ -221,7 +221,7 @@ export default function GradesCurricularesPage() {
         toast.info(
           "O status dessas disciplinas vem do SIGAA. Atualize a conexão em Dados acadêmicos para conferir mudanças."
         );
-        return;
+        return false;
       }
       try {
         await marcarMutation.mutateAsync({ disciplinaIds, status });
@@ -238,6 +238,7 @@ export default function GradesCurricularesPage() {
         toast.success(messages[status]);
       } catch {
         toast.error("Erro ao salvar. Tente novamente.");
+        return false;
       }
     },
     [marcarMutation, academicStatus]

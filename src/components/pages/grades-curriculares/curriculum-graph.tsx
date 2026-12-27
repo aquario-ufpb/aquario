@@ -111,7 +111,11 @@ type CurriculumGraphProps = {
   importedDisciplinaIds?: Set<string>;
   selectionMode?: boolean;
   onSelectionModeChange?: (enabled: boolean) => void;
-  onSaveWithStatus?: (disciplinaIds: string[], status: SaveStatus) => void | Promise<void>;
+  /** Resolve to `false` when nothing was saved, so the selection is kept. */
+  onSaveWithStatus?: (
+    disciplinaIds: string[],
+    status: SaveStatus
+  ) => void | boolean | Promise<void | boolean>;
   onMarcarDisciplina?: (disciplinaId: string, status: SaveStatus) => void;
   isSaving?: boolean;
   isLoggedIn?: boolean;
@@ -436,8 +440,10 @@ export function CurriculumGraph({
       if (selectionSet.size === 0) {
         return;
       }
-      await onSaveWithStatus?.(Array.from(selectionSet), status);
-      setSelectionSet(new Set());
+      const saved = await onSaveWithStatus?.(Array.from(selectionSet), status);
+      if (saved !== false) {
+        setSelectionSet(new Set());
+      }
     },
     [selectionSet, onSaveWithStatus]
   );
