@@ -5,7 +5,7 @@
  */
 
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { waitFor } from "@testing-library/react";
+import { act, waitFor } from "@testing-library/react";
 import { renderHookWithProviders } from "@/__tests__/utils/test-providers";
 import type { OnboardingMetadata } from "@/lib/shared/types";
 
@@ -59,6 +59,7 @@ vi.mock("@/lib/client/api/usuarios", () => ({
   },
 }));
 
+import { useAuth } from "@/contexts/auth-context";
 import { useOnboarding } from "../use-onboarding";
 import { usuariosService } from "@/lib/client/api/usuarios";
 import { useCurrentUser } from "../use-usuarios";
@@ -78,6 +79,12 @@ function freshMetadata(overrides: Partial<OnboardingMetadata> = {}): OnboardingM
 describe("useOnboarding", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(useAuth).mockReturnValue({
+      token: "test-token",
+      userId: "user-1",
+      isAuthenticated: true,
+      isLoading: false,
+    } as ReturnType<typeof useAuth>);
 
     // Reset to default mocks
     mockUseCurrentUser.mockReturnValue({
@@ -147,6 +154,236 @@ describe("useOnboarding", () => {
     mockUsePaasCalendar.mockReturnValue({ isFetched: true } as ReturnType<typeof usePaasCalendar>);
     rerender();
     expect(result.current.currentStep?.id).toBe("entidades");
+  });
+
+  it.each([
+    ["failure", "entidades"],
+    ["failure", "done"],
+    ["other semester", "entidades"],
+    ["other semester", "done"],
+  ] as const)(
+    "keeps %s progression at %s when a reconnect later returns matching rooms",
+    async (answer, stage) => {
+      const step = { completedAt: "2025-01-01T00:00:00.000Z" };
+      mockGetMetadata.mockResolvedValue(
+        freshMetadata({
+          flowVersion: 2,
+          welcome: step,
+          sigaa: step,
+          periodo: step,
+          concluidas: step,
+          ...(stage === "done" ? { entidades: step } : {}),
+          semesters: { "2025.1": { cursando: step } },
+        })
+      );
+      mockUsePaasCalendar.mockReturnValue({
+        data: answer === "failure" ? undefined : { description: "2024.2" },
+        isFetched: true,
+        isLoading: false,
+      } as ReturnType<typeof usePaasCalendar>);
+      const { result, rerender } = renderHookWithProviders(() => useOnboarding());
+      await waitFor(() => expect(result.current.currentStep?.id).toBe(stage));
+      const settledCalls = mockUsePaasCalendar.mock.calls.length;
+      mockUsePaasCalendar.mockReturnValue({
+        data: undefined,
+        isFetched: true,
+        isLoading: true,
+      } as ReturnType<typeof usePaasCalendar>);
+      rerender();
+      expect(result.current.currentStep?.id).toBe(stage);
+      mockUsePaasCalendar.mockReturnValue({
+        data: { description: "2025.1" },
+        isFetched: true,
+        isLoading: false,
+      } as ReturnType<typeof usePaasCalendar>);
+      rerender();
+      expect(result.current.paasAvailable).toBe(true);
+      expect(result.current.currentStep?.id).toBe(stage);
+      expect(result.current.steps.some(item => item.id === "turmas")).toBe(false);
+      expect(
+        mockUsePaasCalendar.mock.calls.slice(settledCalls).every(([, enabled]) => enabled === true)
+      ).toBe(true);
+    }
+  );
+
+  it("does not freeze allocation eligibility before the flow reaches the allocation boundary", async () => {
+    const step = { completedAt: "2025-01-01T00:00:00.000Z" };
+    const metadata = freshMetadata({
+      flowVersion: 2,
+      sigaa: step,
+      periodo: step,
+      concluidas: step,
+      semesters: { "2025.1": { cursando: step } },
+    });
+    mockGetMetadata.mockResolvedValue(metadata);
+    mockUsePaasCalendar.mockReturnValue({ data: undefined, isFetched: true } as ReturnType<
+      typeof usePaasCalendar
+    >);
+    const { result, rerender } = renderHookWithProviders(() => useOnboarding());
+    await waitFor(() => expect(result.current.currentStep?.id).toBe("welcome"));
+    mockUsePaasCalendar.mockReturnValue({
+      data: { description: "2025.1" },
+      isFetched: true,
+    } as ReturnType<typeof usePaasCalendar>);
+    rerender();
+    mockUpdateMetadata.mockResolvedValue({ ...metadata, welcome: step });
+    await act(async () => {
+      await result.current.completeStep("welcome");
+    });
+    await waitFor(() => expect(result.current.currentStep?.id).toBe("turmas"));
+  });
+
+  it.each(["user", "semester", "center"] as const)(
+    "resets the settled allocation decision when the %s changes",
+    async context => {
+      const step = { completedAt: "2025-01-01T00:00:00.000Z" };
+      mockGetMetadata.mockResolvedValue(
+        freshMetadata({
+          flowVersion: 2,
+          welcome: step,
+          sigaa: step,
+          periodo: step,
+          concluidas: step,
+          semesters: { "2025.1": { cursando: step }, "2025.2": { cursando: step } },
+        })
+      );
+      mockUsePaasCalendar.mockReturnValue({ data: undefined, isFetched: true } as ReturnType<
+        typeof usePaasCalendar
+      >);
+      const { result, rerender } = renderHookWithProviders(() => useOnboarding());
+      await waitFor(() => expect(result.current.currentStep?.id).toBe("entidades"));
+      if (context === "user") {
+        vi.mocked(useAuth).mockReturnValue({
+          token: "other-token",
+          userId: "user-2",
+          isAuthenticated: true,
+          isLoading: false,
+        } as ReturnType<typeof useAuth>);
+        mockUseCurrentUser.mockReturnValue({
+          data: { id: "user-2", centro: { sigla: "CI" }, periodoAtual: null },
+        } as ReturnType<typeof useCurrentUser>);
+      } else if (context === "semester") {
+        mockUseSemestreAtivo.mockReturnValue({
+          data: {
+            id: "sem-2",
+            nome: "2025.2",
+            dataInicio: "2025-01-01T00:00:00.000Z",
+            dataFim: "2099-12-31T23:59:59.999Z",
+          },
+        } as ReturnType<typeof useSemestreAtivo>);
+      } else {
+        mockUseCurrentUser.mockReturnValue({
+          data: { id: "user-1", centro: { sigla: "CT" }, periodoAtual: null },
+        } as ReturnType<typeof useCurrentUser>);
+      }
+      mockUsePaasCalendar.mockReturnValue({
+        data: { description: context === "semester" ? "2025.2" : "2025.1" },
+        isFetched: true,
+      } as ReturnType<typeof usePaasCalendar>);
+      rerender();
+      await waitFor(() => expect(result.current.currentStep?.id).toBe("turmas"));
+    }
+  );
+
+  it("retains a completed turma step after allocation was unavailable earlier in the flow", async () => {
+    const step = { completedAt: "2025-01-01T00:00:00.000Z" };
+    const metadata = freshMetadata({
+      flowVersion: 2,
+      welcome: step,
+      sigaa: step,
+      periodo: step,
+      concluidas: step,
+      semesters: { "2025.1": { cursando: step } },
+    });
+    mockGetMetadata.mockResolvedValue(metadata);
+    mockUsePaasCalendar.mockReturnValue({ data: undefined, isFetched: true } as ReturnType<
+      typeof usePaasCalendar
+    >);
+    const { result } = renderHookWithProviders(() => useOnboarding());
+    await waitFor(() => expect(result.current.currentStep?.id).toBe("entidades"));
+    mockUpdateMetadata.mockResolvedValue({
+      ...metadata,
+      semesters: { "2025.1": { cursando: step, turmas: step } },
+    });
+    await act(async () => {
+      await result.current.completeStep("turmas");
+    });
+    await waitFor(() =>
+      expect(result.current.allSteps.find(item => item.id === "turmas")?.isCompleted).toBe(true)
+    );
+    expect(result.current.currentStep?.id).toBe("entidades");
+    expect(mockUsePaasCalendar).toHaveBeenLastCalledWith("CI", false);
+  });
+
+  it.each(["profile", "semester"] as const)(
+    "does not expose later forms while the initial %s request is pending",
+    async pending => {
+      const step = { completedAt: "2025-01-01T00:00:00.000Z" };
+      mockGetMetadata.mockResolvedValue(
+        freshMetadata({
+          flowVersion: 2,
+          welcome: step,
+          sigaa: step,
+          periodo: step,
+          concluidas: step,
+          semesters: { "2025.1": { cursando: step } },
+        })
+      );
+      if (pending === "profile") {
+        mockUseCurrentUser.mockReturnValue({ data: undefined, isLoading: true } as ReturnType<
+          typeof useCurrentUser
+        >);
+      } else {
+        mockUseSemestreAtivo.mockReturnValue({ data: undefined, isLoading: true } as ReturnType<
+          typeof useSemestreAtivo
+        >);
+      }
+      mockUsePaasCalendar.mockReturnValue({ isFetched: false } as ReturnType<
+        typeof usePaasCalendar
+      >);
+      const { result, rerender } = renderHookWithProviders(() => useOnboarding());
+      await waitFor(() => expect(result.current.allSteps.length).toBeGreaterThan(0));
+      expect(result.current.shouldShow).toBe(false);
+      expect(mockUsePaasCalendar).toHaveBeenLastCalledWith(
+        pending === "profile" ? undefined : "CI",
+        false
+      );
+      mockUseCurrentUser.mockReturnValue({
+        data: { id: "user-1", centro: { sigla: "CI" }, periodoAtual: null },
+        isLoading: false,
+      } as ReturnType<typeof useCurrentUser>);
+      mockUseSemestreAtivo.mockReturnValue({
+        data: {
+          id: "sem-1",
+          nome: "2025.1",
+          dataInicio: "2025-01-01T00:00:00.000Z",
+          dataFim: "2099-12-31T23:59:59.999Z",
+        },
+        isLoading: false,
+      } as ReturnType<typeof useSemestreAtivo>);
+      rerender();
+      expect(result.current.currentStep?.id).toBe("turmas");
+      expect(result.current.shouldShow).toBe(true);
+      expect(mockUsePaasCalendar).toHaveBeenLastCalledWith("CI", true);
+    }
+  );
+
+  it("settles initial profile and semester failures without an indefinite loading screen", async () => {
+    mockGetMetadata.mockResolvedValue(freshMetadata());
+    mockUseCurrentUser.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+    } as ReturnType<typeof useCurrentUser>);
+    mockUseSemestreAtivo.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+    } as ReturnType<typeof useSemestreAtivo>);
+    const { result } = renderHookWithProviders(() => useOnboarding());
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.shouldShow).toBe(true);
+    expect(mockUsePaasCalendar).toHaveBeenLastCalledWith(undefined, false);
   });
 
   it("recognizes the semester in SACI's published allocation description", async () => {
