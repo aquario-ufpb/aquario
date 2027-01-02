@@ -262,6 +262,21 @@ describe("CurriculumGraph — seleção por período", () => {
     );
   });
 
+  it("mantém a seleção quando o salvamento é recusado", async () => {
+    const onSaveWithStatus = jest.fn().mockResolvedValue(false);
+    renderGraph({ onSaveWithStatus, allowedSaveStatuses: ["concluida"] });
+
+    fireEvent.click(screen.getByRole("button", { name: PERIODO_1_MARCAR }));
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Salvar como Concluídas \(2\)/ }));
+      await Promise.resolve();
+    });
+
+    expect(selectionStateOf("Cálculo I")).toBe("true");
+    expect(selectionStateOf("Introdução à Programação")).toBe("true");
+  });
+
   it("tira as obrigatórias da seleção no segundo clique", () => {
     renderGraph();
 

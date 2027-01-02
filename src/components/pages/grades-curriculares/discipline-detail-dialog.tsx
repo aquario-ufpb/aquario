@@ -5,6 +5,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ChevronLeft, Check, BookOpen } from "lucide-react";
@@ -19,6 +20,7 @@ type DisciplineDetailDialogProps = {
   isOwnCourse?: boolean;
   isCompleted?: boolean;
   isCursando?: boolean;
+  importedDisciplinaIds?: Set<string>;
   isMarking?: boolean;
   activeSemestreNome?: string;
   onMarcar?: (disciplinaId: string, status: "concluida" | "cursando" | "none") => void;
@@ -44,6 +46,7 @@ export function DisciplineDetailDialog({
   isOwnCourse,
   isCompleted,
   isCursando,
+  importedDisciplinaIds,
   isMarking,
   activeSemestreNome,
   onMarcar,
@@ -85,7 +88,8 @@ export function DisciplineDetailDialog({
   }
 
   // Only show actions for the root discipline (not when navigating to prereqs)
-  const showActions = isOwnCourse && onMarcar && history.length === 0;
+  const importedStatus = importedDisciplinaIds?.has(current.disciplinaId);
+  const showActions = isOwnCourse && onMarcar && history.length === 0 && !importedStatus;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -160,6 +164,11 @@ export function DisciplineDetailDialog({
           {current.preRequisitos.length > 0 && (
             <div>
               <h4 className="text-sm font-semibold mb-1">Pré-requisitos</h4>
+              {current.preRequisitoExpressao && (
+                <p className="mb-2 text-sm text-muted-foreground">
+                  {current.preRequisitoExpressao}
+                </p>
+              )}
               <div className="flex flex-wrap gap-1">
                 {current.preRequisitos.map(code => {
                   const exists = allDisciplines.some(d => d.codigo === code);
@@ -176,6 +185,17 @@ export function DisciplineDetailDialog({
                 })}
               </div>
             </div>
+          )}
+          {current.requisitosConhecidos === false && (
+            <p className="text-sm text-muted-foreground">
+              Pré-requisitos a verificar no SIGAA.
+              {current.preRequisitoExpressao ? ` ${current.preRequisitoExpressao}` : ""}
+            </p>
+          )}
+          {current.coRequisitoExpressao && (
+            <p className="text-sm text-muted-foreground">
+              Co-requisitos: {current.coRequisitoExpressao}
+            </p>
           )}
 
           {current.equivalencias.length > 0 && (
@@ -200,6 +220,14 @@ export function DisciplineDetailDialog({
           )}
         </div>
 
+        {isOwnCourse && importedStatus && (
+          <div role="status" className="mt-6 space-y-2 border-t pt-4 text-sm text-muted-foreground">
+            <p>Status importado do SIGAA. Remover uma marcação manual não altera esse registro.</p>
+            <Link href="/me/academico" className="underline">
+              Conferir ou atualizar dados acadêmicos
+            </Link>
+          </div>
+        )}
         {/* Actions for logged-in user viewing own course */}
         {showActions && (
           <div className="mt-6 pt-4 border-t border-border flex flex-wrap gap-2">

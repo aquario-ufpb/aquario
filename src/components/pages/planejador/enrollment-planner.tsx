@@ -22,8 +22,6 @@ import { useOwnSigaaAcademicState } from "@/lib/client/hooks/use-sigaa";
 import { useDisciplinasConcluidas } from "@/lib/client/hooks/use-disciplinas-concluidas";
 import { useSemestres } from "@/lib/client/hooks/use-calendario-academico";
 import { privateQueryKeys } from "@/lib/client/query-keys";
-import { apiClient } from "@/lib/client/api/api-client";
-import { throwApiError } from "@/lib/client/errors";
 import { OFFERING_CACHE_TTL_MS } from "@/lib/shared/planner/cache";
 import { plannerApi } from "@/lib/client/planner/api";
 import {
@@ -49,7 +47,7 @@ import {
   type PlannerOffer,
   type PlanSummary,
 } from "@/lib/shared/planner/types";
-import type { GradeCurricularResponse } from "@/lib/shared/types/curriculo.types";
+import { useGradeCurricular } from "@/lib/client/hooks/use-grade-curricular";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -148,26 +146,28 @@ function PlannerWorkspace() {
     retry: false,
   });
   const curriculumCode = snapshot ? normalizeCurriculumCode(snapshot.curriculum.code) : null;
-  const grade = useQuery({
-    queryKey: ["planner", "grade", user?.curso.id, curriculumCode],
-    queryFn: async () => {
-      const params = new URLSearchParams({ cursoId: user?.curso.id ?? "" });
-      if (curriculumCode) {
-        params.set("codigo", curriculumCode);
+  const profileCourse = matchPublicCourse(
+    courses.data?.courses ?? [],
+    snapshot?.identity.sourceCourse,
+    user?.curso.nome
+  );
+  const curriculumCourse = profileCourse;
+  const curriculumCourseName = snapshot?.identity.sourceCourse || user?.curso.nome;
+  const lookup = curriculumCode
+    ? {
+        codigo: curriculumCode,
+        ...(curriculumCourse
+          ? { sigaaCourseId: curriculumCourse.id }
+          : { sigaaCourseName: curriculumCourseName }),
       }
-      const response = await apiClient(`/curriculos/grade?${params}`);
-      if (response.status === 404) {
-        return null;
-      }
-      if (!response.ok) {
-        await throwApiError(response);
-      }
-      return response.json() as Promise<GradeCurricularResponse>;
-    },
-    enabled: Boolean(user?.curso.id),
-    retry: false,
-    staleTime: 300000,
+    : undefined;
+  const grade = useGradeCurricular(user?.curso.id ?? null, lookup, {
+    enabled: !sigaa.isPending && (!curriculumCode || !courses.isPending),
   });
+  const identifiedCourse =
+    profileCourse ??
+    courses.data?.courses.find(course => course.id === grade.data?.publicCourseId) ??
+    null;
   const academic = useMemo(
     () =>
       buildAcademicContext(
@@ -193,6 +193,13 @@ function PlannerWorkspace() {
     () => simulateApprovals(goals, assumePassed ? academic.enrolledCodes : []),
     [goals, assumePassed, academic.enrolledCodes]
   );
+  const priorityGoals = useMemo(
+    () =>
+      simulation.goals.filter(
+        goal => draft.settings.includeOptional || goal.curricularRequired !== false
+      ),
+    [simulation.goals, draft.settings.includeOptional]
+  );
   const activePriorityOrder = draft.priorityOrder.filter(code =>
     simulation.goals.some(
       goal =>
@@ -205,11 +212,6 @@ function PlannerWorkspace() {
     solver.invalidate();
     setDraft(change);
   };
-  const identifiedCourse = matchPublicCourse(
-    courses.data?.courses ?? [],
-    snapshot?.identity.sourceCourse,
-    user?.curso.nome
-  );
   useEffect(() => {
     if (!snapshot || initializedSemester.current) {
       return;
@@ -815,7 +817,25 @@ function PlannerWorkspace() {
           {curriculumCode
             ? `O currículo ${curriculumCode} ainda não está no catálogo local.`
             : "Seu curso ainda não tem um currículo no catálogo local."}{" "}
-          O planejador usa os dados acadêmicos disponíveis; equivalências locais ficam a verificar.
+          {curriculumCode &&
+            (curriculumCourse || curriculumCourseName
+              ? "A estrutura também não foi encontrada na consulta pública do SIGAA. "
+              : "Confirme o curso e campus abaixo para buscar a estrutura no SIGAA. ")}
+          O planejador usa os dados acadêmicos disponíveis; requisitos ausentes ficam a verificar.
+        </p>
+      )}
+      {grade.data?.source === "SIGAA" && (
+        <p className="rounded-md border bg-muted/40 p-3 text-sm">
+          Currículo {grade.data.curriculoCodigo} carregado automaticamente do SIGAA, incluindo
+          optativas. Requisitos e equivalências ausentes na sincronização continuam a verificar.{" "}
+          <a
+            href={grade.data.sourceUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline"
+          >
+            Ver estrutura oficial
+          </a>
         </p>
       )}
       <Card className="rounded-xl shadow-none">
@@ -1331,9 +1351,8 @@ function PlannerWorkspace() {
                     ],
                   }))
                 }
-                goals={simulation.goals.filter(
-                  goal => draft.settings.includeOptional || goal.curricularRequired !== false
-                )}
+                goals={priorityGoals}
+                graphGoals={simulation.goals}
                 completedCodes={
                   assumePassed
                     ? [...academic.completedCodes, ...simulation.assumedPassedCodes]

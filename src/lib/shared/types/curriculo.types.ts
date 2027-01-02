@@ -14,13 +14,26 @@ export type GradeDisciplinaNode = {
   modalidade: string | null;
   ementa: string | null;
   preRequisitos: string[];
+  preRequisitoExpressao?: string | null;
+  coRequisitoExpressao?: string | null;
+  requisitosConhecidos?: boolean;
   equivalencias: string[];
 };
 
 export type GradeCurricularResponse = {
+  publicCourseId?: string;
+  source?: "SIGAA";
+  sourceUrl?: string;
   curriculoId: string;
   curriculoCodigo: string;
   cursoId: string;
   cursoNome: string;
   disciplinas: GradeDisciplinaNode[];
+};
+
+export type PublicCurriculum = {
+  id: string;
+  code: string;
+  year: number | null;
+  label: string;
 };

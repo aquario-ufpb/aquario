@@ -11,6 +11,8 @@ export default defineConfig({
     environment: "happy-dom",
     setupFiles: ["./vitest.setup.ts"],
     globals: true,
+    // PostgreSQL suites share a disposable schema; SIGAA tests truncate its fixtures.
+    fileParallelism: !process.env.PLANNER_TEST_DATABASE_URL && !process.env.SIGAA_TEST_DATABASE_URL,
     include: ["src/**/*.integration.test.{ts,tsx}"],
     exclude: ["**/node_modules/**", "**/dist/**"],
   },

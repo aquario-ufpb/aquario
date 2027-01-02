@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 
 /** Where the setup project stores the signed-in session that every test reuses. */
@@ -18,7 +19,7 @@ export async function createStudentToken(request: APIRequestContext): Promise<st
   expect(course, `seeded course "${COURSE_NAME}"`).toBeTruthy();
 
   const email = `e2e-${Date.now()}-${Math.floor(Math.random() * 1e6)}@e2e.ufpb.br`;
-  const senha = "e2e-senha-forte-123";
+  const senha = randomBytes(24).toString("base64url");
   const register = await request.post("/api/auth/register", {
     data: { nome: "Estudante E2E", email, senha, centroId: course.centroId, cursoId: course.id },
   });

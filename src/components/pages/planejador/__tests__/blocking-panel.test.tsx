@@ -213,3 +213,18 @@ it("tells the student that a suggested discipline already completed was ignored"
   fireEvent.click(screen.getByRole("button", { name: "Usar grade gerada" }));
   expect(screen.getByText(/Nome P1 já está cumprida e foi ignorada/)).toBeInTheDocument();
 });
+
+it("shows five delayed courses at first and names the toggles after their visible text", () => {
+  const many = Array.from({ length: 6 }, (_, i) => [goal(`R${i}`), goal(`S${i}`, `R${i}`)]).flat();
+  render(<BlockingPanel {...props} goals={many} completedCodes={[]} />);
+  const delayed = within(group(/^Atrasadas/));
+  expect(delayed.getAllByRole("listitem")).toHaveLength(5);
+  fireEvent.click(
+    delayed.getByRole("button", { name: "Mostrar mais (1): Atrasadas por não pagar agora" })
+  );
+  expect(delayed.getAllByRole("listitem")).toHaveLength(6);
+  expect(delayed.getByRole("button", { name: /^Mostrar menos:/ })).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Mostrar mais (1): Disponíveis agora" })
+  ).toHaveTextContent("Mostrar mais (1)");
+});

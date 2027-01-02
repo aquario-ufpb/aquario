@@ -3,7 +3,7 @@ import type {
   OfferingBatchRequest,
   OfferingBatchResponse,
 } from "@/lib/shared/planner/offering-search";
-import { getPublicSigaaOfferings } from "./sigaa-offerings";
+import { getCachedPublicSigaaOfferings, getPublicSigaaOfferings } from "./sigaa-offerings";
 
 // Shared in-flight work and a small process-wide limit protect the public JSF service.
 let active = 0;
@@ -41,9 +41,14 @@ export function getLimitedPublicSigaaOfferings(
   if (existing) {
     return existing;
   }
-  const promise = limited(() => getPublicSigaaOfferings(courseId, semester, refresh)).finally(() =>
-    pending.delete(key)
-  );
+  // Fresh database entries do not compete with slow portal requests for queue capacity.
+  // Keep this lookup inside the shared promise so bursts for the same course also share the read.
+  const cached = refresh
+    ? Promise.resolve([])
+    : getCachedPublicSigaaOfferings(semester, [courseId]).catch(() => []);
+  const promise = cached
+    .then(rows => rows[0] ?? limited(() => getPublicSigaaOfferings(courseId, semester, refresh)))
+    .finally(() => pending.delete(key));
   pending.set(key, promise);
   return promise;
 }

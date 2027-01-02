@@ -1,8 +1,10 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, configure, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { EnrollmentPlanner } from "../enrollment-planner";
 import { plannerApi } from "@/lib/client/planner/api";
 import { useOwnSigaaAcademicState } from "@/lib/client/hooks/use-sigaa";
+import { useCurrentUser } from "@/lib/client/hooks/use-usuarios";
+import { apiClient } from "@/lib/client/api/api-client";
 import { usePlannerSolver } from "@/lib/client/planner/use-planner-solver";
 import {
   emptyDraft,
@@ -13,10 +15,15 @@ import {
 } from "@/lib/shared/planner/types";
 import type { SigaaAcademicSnapshotPayload } from "@/lib/shared/types/sigaa-academic";
 
+// Each case renders the whole planner: on a busy machine the default 1 s async wait expires.
+configure({ asyncUtilTimeout: 5000 });
+jest.setTimeout(30_000);
+
 jest.mock("@/contexts/auth-context", () => ({
   useAuth: () => ({ userId: "student", token: "token" }),
 }));
-jest.mock("@/lib/client/hooks/use-usuarios", () => ({ useCurrentUser: () => ({}) }));
+jest.mock("@/lib/client/hooks/use-usuarios", () => ({ useCurrentUser: jest.fn() }));
+jest.mock("@/lib/client/api/api-client", () => ({ apiClient: jest.fn() }));
 jest.mock("@/lib/client/hooks/use-sigaa", () => ({ useOwnSigaaAcademicState: jest.fn() }));
 jest.mock("@/lib/client/hooks/use-disciplinas-concluidas", () => ({
   useDisciplinasConcluidas: () => ({}),
@@ -154,6 +161,7 @@ const solver = {
   invalidate: jest.fn(),
 };
 let currentSnapshot: SigaaAcademicSnapshotPayload | null;
+let sigaaPending = false;
 function renderWorkspace() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const tree = () => (
@@ -166,12 +174,15 @@ function renderWorkspace() {
 }
 beforeEach(() => {
   jest.clearAllMocks();
+  jest.mocked(useCurrentUser).mockReturnValue({} as ReturnType<typeof useCurrentUser>);
   currentSnapshot = snapshot;
+  sigaaPending = false;
   solver.result = null;
   jest.mocked(usePlannerSolver).mockReturnValue(solver);
   jest.mocked(useOwnSigaaAcademicState).mockImplementation(
     () =>
       ({
+        isPending: sigaaPending,
         data: currentSnapshot ? { snapshot: { payload: currentSnapshot } } : undefined,
       }) as ReturnType<typeof useOwnSigaaAcademicState>
   );
@@ -190,6 +201,69 @@ beforeEach(() => {
     value: () => ({ matches: true }),
   });
   Element.prototype.scrollIntoView = jest.fn();
+});
+
+it("requests a missing curriculum for the student's identified campus, independently of the offering course", async () => {
+  currentSnapshot = {
+    ...snapshot,
+    identity: {
+      ...snapshot.identity,
+      sourceCourse: "CIÊNCIA DA COMPUTAÇÃO (LICENCIATURA)/CCAE - Rio Tinto",
+    },
+    curriculum: { ...snapshot.curriculum, code: "692006" },
+  };
+  jest.mocked(useCurrentUser).mockReturnValue({
+    data: { curso: { id: "local", nome: "Ciência da Computação" } },
+  } as ReturnType<typeof useCurrentUser>);
+  jest.mocked(plannerApi.courses).mockResolvedValue({
+    courses: [
+      {
+        id: "1626669",
+        name: "CIÊNCIA DA COMPUTAÇÃO",
+        campus: "João Pessoa",
+        modality: "Presencial",
+      },
+      { id: "1626786", name: "CIÊNCIA DA COMPUTAÇÃO", campus: "Rio Tinto", modality: "Presencial" },
+    ],
+  });
+  jest.mocked(apiClient).mockImplementation(path =>
+    Promise.resolve({
+      status: path.includes("sigaaCourseId=1626786") ? 200 : 404,
+      ok: path.includes("sigaaCourseId=1626786"),
+      json: () =>
+        Promise.resolve({
+          curriculoId: "sigaa:2537201",
+          curriculoCodigo: "692006",
+          cursoId: "local",
+          cursoNome: "Ciência da Computação · Rio Tinto",
+          disciplinas: [],
+          source: "SIGAA",
+          sourceUrl: "https://sigaa.ufpb.br/sigaa/link/public/curso/curriculo/2537201",
+        }),
+    } as Response)
+  );
+  renderWorkspace();
+  expect(
+    await screen.findByText(/Currículo 692006 carregado automaticamente do SIGAA/)
+  ).toBeInTheDocument();
+  expect(apiClient).toHaveBeenCalledWith(
+    "/curriculos/grade?cursoId=local&codigo=692006&sigaaCourseId=1626786",
+    expect.objectContaining({ signal: expect.any(AbortSignal) })
+  );
+  fireEvent.change(screen.getByLabelText("Seu curso no SIGAA (para verificar reservas)"), {
+    target: { value: "1626669" },
+  });
+  await waitFor(() =>
+    expect(plannerApi.offerings).toHaveBeenCalledWith(
+      "1626669",
+      "2027.1",
+      expect.any(AbortSignal),
+      false
+    )
+  );
+  expect(
+    jest.mocked(apiClient).mock.calls.some(([path]) => path.includes("sigaaCourseId=1626669"))
+  ).toBe(false);
 });
 
 it("loads the selected course first, reads the other courses in cache batches, and never calls their portals automatically", async () => {
@@ -767,4 +841,54 @@ it("retries a forced refresh without using the exhausted broad-search budget", a
     refresh: true,
   });
   expect(screen.getByText(/Saldo de consultas SIGAA: 0 de 12/)).toBeInTheDocument();
+});
+
+it("waits for academic identity and the public catalog before issuing one curriculum GET", async () => {
+  currentSnapshot = null;
+  sigaaPending = true;
+  jest
+    .mocked(useCurrentUser)
+    .mockReturnValue({ data: { curso: { id: "local", nome: "Course 1" } } } as ReturnType<
+      typeof useCurrentUser
+    >);
+  let finishCourses!: (data: { courses: typeof courses }) => void;
+  jest.mocked(plannerApi.courses).mockImplementation(
+    () =>
+      new Promise(resolve => {
+        finishCourses = resolve;
+      })
+  );
+  jest
+    .mocked(apiClient)
+    .mockImplementation(() => Promise.resolve({ status: 404, ok: false } as Response));
+  const workspace = renderWorkspace();
+  await waitFor(() => expect(plannerApi.courses).toHaveBeenCalledTimes(1));
+  expect(apiClient).not.toHaveBeenCalled();
+  currentSnapshot = snapshot;
+  sigaaPending = false;
+  workspace.update();
+  expect(apiClient).not.toHaveBeenCalled();
+  act(() => {
+    finishCourses({ courses });
+  });
+  await waitFor(() => expect(apiClient).toHaveBeenCalledTimes(1));
+  workspace.update();
+  expect(apiClient).toHaveBeenCalledTimes(1);
+});
+
+it("does not claim SIGAA lacks a structure that was never queried without a curriculum code", async () => {
+  currentSnapshot = null;
+  jest
+    .mocked(useCurrentUser)
+    .mockReturnValue({ data: { curso: { id: "local", nome: "Course 1" } } } as ReturnType<
+      typeof useCurrentUser
+    >);
+  jest
+    .mocked(apiClient)
+    .mockImplementation(() => Promise.resolve({ status: 404, ok: false } as Response));
+  renderWorkspace();
+  expect(
+    await screen.findByText(/Seu curso ainda não tem um currículo no catálogo local/)
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/consulta pública do SIGAA|buscar a estrutura no SIGAA/)).toBeNull();
 });

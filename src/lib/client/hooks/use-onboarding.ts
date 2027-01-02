@@ -13,7 +13,7 @@ import type {
 import { useSemestreAtivo } from "./use-calendario-academico";
 import { useCurrentUser } from "./use-usuarios";
 import { usePaasCalendar } from "./use-paas-calendar";
-import { useMemo, useCallback } from "react";
+import { useMemo, useCallback, useEffect, useState } from "react";
 
 const STEP_DEFINITIONS: Record<
   OnboardingStepId,
@@ -64,10 +64,10 @@ const STEP_DEFINITIONS: Record<
 export const useOnboarding = () => {
   const { token, userId, isAuthenticated, isLoading: isAuthLoading } = useAuth();
   const queryClient = useQueryClient();
+  const [skippedAllocationContext, setSkippedAllocationContext] = useState<string | null>(null);
 
-  const { data: user } = useCurrentUser();
-  const { data: semestreAtivo } = useSemestreAtivo();
-  const { data: paasData } = usePaasCalendar(user?.centro?.sigla);
+  const { data: user, isLoading: isUserLoading } = useCurrentUser();
+  const { data: semestreAtivo, isLoading: isSemesterLoading } = useSemestreAtivo();
 
   const {
     data: metadata,
@@ -85,6 +85,30 @@ export const useOnboarding = () => {
     staleTime: 5 * 60 * 1000,
   });
 
+  const allocationContext =
+    isAuthenticated && userId && semestreAtivo?.nome && user?.centro?.sigla
+      ? JSON.stringify([userId, semestreAtivo.nome, user.centro.sigla])
+      : null;
+  const allocationSkipped =
+    allocationContext !== null && skippedAllocationContext === allocationContext;
+  const semesterMetadata = metadata?.semesters?.[semestreAtivo?.nome ?? ""];
+  const needsAllocation = Boolean(
+    isAuthenticated &&
+    user?.centro?.sigla &&
+    semestreAtivo &&
+    new Date(semestreAtivo.dataInicio) <= new Date() &&
+    new Date(semestreAtivo.dataFim) >= new Date() &&
+    semesterMetadata?.cursando &&
+    !semesterMetadata.turmas
+  );
+  const { data: paasData, isFetched: isPaasFetched } = usePaasCalendar(
+    user?.centro?.sigla,
+    needsAllocation
+  );
+  // Until the first answer we do not know whether "turmas" comes next. Holding that step (it shows
+  // its own loading state) avoids replacing a later form the student is already filling in.
+  const isAllocationPending = needsAllocation && !isPaasFetched && !allocationSkipped;
+
   const updateMutation = useMutation({
     mutationFn: (data: Partial<OnboardingMetadata>) => {
       if (!token) {
@@ -98,13 +122,15 @@ export const useOnboarding = () => {
   });
 
   // Determine PAAS availability
-  const paasSemestreNome = paasData?.description;
+  const paasSemestreNome = paasData?.description?.match(/\b(20\d{2}\.[1-4])\b/)?.[1];
   const dbSemestreNome = semestreAtivo?.nome;
   const paasAvailable = !!(
     paasSemestreNome &&
     dbSemestreNome &&
     paasSemestreNome === dbSemestreNome
   );
+
+  const allocationStepAvailable = paasAvailable && !allocationSkipped;
 
   const isInsideSemester = !!(
     semestreAtivo &&
@@ -177,7 +203,11 @@ export const useOnboarding = () => {
     }
 
     // 5. Turmas (per-semester, only if cursando is done/skipped and PAAS available)
-    if (semNome && semesterMeta?.cursando && paasAvailable) {
+    if (
+      semNome &&
+      semesterMeta?.cursando &&
+      (semesterMeta.turmas || allocationStepAvailable || isAllocationPending)
+    ) {
       allSteps.push({
         id: "turmas",
         ...STEP_DEFINITIONS.turmas,
@@ -215,8 +245,44 @@ export const useOnboarding = () => {
     isMetadataFetched,
     semestreAtivo,
     user?.periodoAtual,
-    paasAvailable,
+    allocationStepAvailable,
+    isAllocationPending,
     isInsideSemester,
+  ]);
+
+  // Once a settled negative answer lets the flow reach a later form, reconnects may update
+  // shared PAAS data but must not replace that active form with an earlier step.
+  useEffect(() => {
+    if (skippedAllocationContext !== null && skippedAllocationContext !== allocationContext) {
+      setSkippedAllocationContext(null);
+    }
+    const reachedLaterStep =
+      status.currentStep?.id === "entidades" ||
+      status.currentStep?.id === "done" ||
+      (status.isComplete && status.allSteps.length > 0);
+    if (
+      allocationContext &&
+      needsAllocation &&
+      isPaasFetched &&
+      !paasAvailable &&
+      !isUserLoading &&
+      !isSemesterLoading &&
+      reachedLaterStep &&
+      skippedAllocationContext !== allocationContext
+    ) {
+      setSkippedAllocationContext(allocationContext);
+    }
+  }, [
+    allocationContext,
+    needsAllocation,
+    isPaasFetched,
+    paasAvailable,
+    isUserLoading,
+    isSemesterLoading,
+    skippedAllocationContext,
+    status.currentStep?.id,
+    status.isComplete,
+    status.allSteps.length,
   ]);
 
   const completeStep = useCallback(
@@ -280,7 +346,9 @@ export const useOnboarding = () => {
     [updateMutation, semestreAtivo?.nome]
   );
 
-  const isLoading = isAuthLoading || isMetadataLoading;
+  const isLoading = Boolean(
+    isAuthLoading || isMetadataLoading || (isAuthenticated && (isUserLoading || isSemesterLoading))
+  );
   const shouldShow = isAuthenticated && !isLoading && isMetadataFetched && !status.isComplete;
 
   return {

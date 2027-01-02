@@ -200,7 +200,7 @@ function failureResponse(failure: SigaaSyncFailureCode): Response {
   switch (failure) {
     case "SIGAA_AUTH_FAILED":
       return ApiError.unauthorized(
-        "Usuário ou senha do SIGAA incorretos.",
+        "Não foi possível autenticar no SIGAA. Confira seu login e senha; CAPTCHA ou outra verificação também podem impedir a conexão.",
         ErrorCode.SIGAA_AUTH_FAILED
       );
     case "SIGAA_IDENTITY_INVALID":

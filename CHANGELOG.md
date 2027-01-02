@@ -7,8 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Grades e fluxogramas permitem buscar todos os cursos públicos do SIGAA por nome/campus e escolher currículos atuais ou históricos, sem cadastro local prévio. O código importado identifica automaticamente campi homônimos quando há uma única correspondência; estruturas e índices usam cache de 24 horas. Relações importadas preservam regras E/OU e dados ausentes ficam a verificar.
+- O planejador busca automaticamente no SIGAA currículos ausentes no catálogo local pelo curso, campus e código exato, incluindo optativas do nível 0. A estrutura pública é compartilhada em cache por 24 horas e complementa os dados acadêmicos sem presumir requisitos ou equivalências ausentes.
+
 ### Changed
 - **Edição do próprio perfil com SIGAA conectado**: `PATCH /api/usuarios/me` (lançada na 1.12.4) devolve 409 na troca de curso de quem tem o SIGAA conectado, porque ela continua exigindo a confirmação do próprio SIGAA.
+
+### Fixed
+
+- O onboarding aguarda as leituras iniciais de perfil e semestre e preserva o formulário aberto quando uma consulta SACI indisponível é atualizada após uma reconexão. A decisão é reavaliada ao mudar usuário, semestre ou centro.
+- Consultas curriculares reutilizam catálogo, índices e relatórios sem caches aninhados ou revalidações duplicadas. Leituras em cache continuam disponíveis durante consultas lentas; há limite de quatro leituras externas por processo.
+- Grades e planejador compartilham consultas, aguardam a identificação acadêmica inicial e cancelam buscas abandonadas. Trocar para a opção pública do próprio curso preserva status/requisitos; co-requisitos sem pré-requisito também aparecem no fluxograma.
+- As contas descartáveis dos testes E2E usam senha aleatória por execução, sem senha fixa no código.
+- A tela de sincronização SIGAA não afirma mais que as credenciais já foram removidas: elas ficam no formulário aberto para nova tentativa, sem serem salvas.
+- Campos de senha exibidos com "Mostrar senha" voltam a ficar ocultos ao enviar o formulário, sem apagar o que foi digitado.
+- A grade curricular espera o catálogo local antes de escolher o curso inicial, abrindo no curso do aluno mesmo quando o catálogo público chega primeiro.
+- Falha ou fila cheia na consulta de campi homônimos não deixa mais rejeições sem tratamento no servidor.
+- Quando o currículo importado não é encontrado, a grade oferece "Ver grade local"; sem código de currículo, o planejador não afirma que o SIGAA não tem a estrutura.
+- A recomendação "Para avançar no curso" passa a seguir caminhos que cruzam optativas ocultas e disciplinas sem requisito registrado.
+- Na análise de bloqueios, as atrasadas mostram cinco itens inicialmente, e o nome acessível de "Mostrar mais/menos" começa pelo texto visível.
+- O onboarding espera a resposta da alocação antes de avançar, sem trocar a etapa que está sendo preenchida quando as turmas chegam.
+- A seleção em lote da grade é mantida quando o salvamento é recusado ou falha.
+- O aviso de conexão do SIGAA usa a duração de animação prevista (260 ms).
 
 ## [1.13.0] - 2026-11-22
 
@@ -56,6 +78,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **SACI/PAAS**: Consulta externa com cancelamento por timeout e conferência do centro/publicação; backup local não é reutilizado para outro centro. Parser de horários aceita múltiplos blocos e o sufixo de vigência SIGAA, preservando a rejeição de tokens desconhecidos e horários parcialmente inválidos.
 
 ### Fixed
+- **Recomendação para avançar no curso**: Compara dependências diretas e indiretas ainda pendentes, priorizando obrigatórias e contando cada disciplina uma vez. Separa alcance potencial de liberação imediata, desconsidera caminhos já atendidos e requisitos desconhecidos/cíclicos, sem reordenar prioridades manuais.
+- **Ações na grade com dados SIGAA**: Status importados identificam sua origem no detalhe e direcionam à atualização acadêmica, sem oferecer remoção manual sem efeito. Ações em lote informam quando o SIGAA determina o status, evitando confirmação falsa de salvamento.
+- **Nova tentativa de conexão SIGAA**: Campos e consentimento permanecem somente no formulário aberto após falhas, sem persistência no navegador. Nova tentativa reautentica; sucesso, cancelamento e saída limpam as credenciais, inclusive em ações sensíveis.
+- **Falha de autenticação SIGAA**: A mensagem informa que CAPTCHA ou outra verificação também podem impedir o login, sem atribuir toda rejeição a usuário ou senha incorretos.
+- **Carga do planejador e SACI**: Ofertas já em cache não disputam a fila do SIGAA; alunos autenticados compartilham consultas, mas têm orçamento individual mesmo na rede da universidade. Onboarding só consulta alocações para a etapa pendente e reconhece o semestre na descrição publicada do SACI. Listas de bloqueios podem ser expandidas/recolhidas; diálogo de conexão mantém associações acessíveis de título/descrição.
+- **Validação e dependências**: Suítes com banco descartável executam sem disputa de limpeza. Next.js/eslint-config-next atualizados para 15.5.31 e correções compatíveis de cross-spawn/DOMPurify no lockfile.
 - **Projetos criados já publicados**: `POST /api/projetos` com status `PUBLICADO` passa a gravar `publicadoEm`, como o `PATCH` e o `/publish` já faziam.
 - O planejador verifica os pré-requisitos da cadeira selecionada mesmo quando ela vale como equivalente. A contagem de dependentes e a identificação de ciclos consideram apenas os requisitos que ainda faltam após aprovações e dispensas.
 - **Setup local com Docker Compose v2**: `npm run setup` usa `docker compose` ou `docker-compose`, o que existir, e, quando o banco não sobe, o setup avisa, para antes das migrations e sai com código diferente de zero em vez de anunciar sucesso. Mantém a chave `version` do `docker-compose.yml`, necessária ao Compose v1. Alinha o Node.js 22 na documentação (`.nvmrc`) e atualiza `.claude/CLAUDE.md` e `.cursor/rules.md`, que citavam `createApiHandler` e módulos que não existem.

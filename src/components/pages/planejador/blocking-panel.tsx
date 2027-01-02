@@ -18,6 +18,10 @@ export type BlockingPanelProps = {
   isLoading?: boolean;
 };
 
+/** Visible text of the disclosure buttons; also starts their accessible name. */
+const toggleLabel = (expanded: boolean, total: number) =>
+  expanded ? "Mostrar menos" : `Mostrar mais (${total - 5})`;
+
 function Group<T extends BlockingItem>({
   id,
   title,
@@ -37,6 +41,7 @@ function Group<T extends BlockingItem>({
   /** Codes involved in a delay; their optionals stay visible too. */
   affected: Set<string>;
 }) {
+  const [expanded, setExpanded] = useState(false);
   const hidden = (item: T) => item.optional && !showOptional && !affected.has(item.code);
   const main = items.filter(item => !hidden(item));
   const optional = items.filter(hidden);
@@ -47,7 +52,20 @@ function Group<T extends BlockingItem>({
       </h4>
       <p className="text-muted-foreground">{hint}</p>
       {items.length === 0 && <p className="text-muted-foreground">Nenhuma.</p>}
-      <ul className="space-y-2">{main.map(render)}</ul>
+      <ul className="space-y-2">{(expanded ? main : main.slice(0, 5)).map(render)}</ul>
+      {main.length > 5 && (
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="h-8 px-0"
+          aria-expanded={expanded}
+          aria-label={`${toggleLabel(expanded, main.length)}: ${title}`}
+          onClick={() => setExpanded(value => !value)}
+        >
+          {toggleLabel(expanded, main.length)}
+        </Button>
+      )}
       {optional.length > 0 && (
         <details>
           <summary className="cursor-pointer text-muted-foreground">
@@ -71,6 +89,7 @@ export function BlockingPanel({
   const searchRef = useRef<HTMLInputElement>(null);
   const [chosen, setSelected] = useState<string[]>([]);
   const [search, setSearch] = useState("");
+  const [delayedExpanded, setDelayedExpanded] = useState(false);
   // The planner passes fresh arrays on every render; key the analysis on their contents.
   const completedKey = completedCodes.join("|");
   const assumedKey = assumedPassedCodes.join("|");
@@ -361,7 +380,7 @@ export function BlockingPanel({
           </p>
           {analysis.delayed.length === 0 && <p className="text-muted-foreground">Nenhuma.</p>}
           <ul className="space-y-2">
-            {analysis.delayed.map(({ cause, delays }) => (
+            {analysis.delayed.slice(0, delayedExpanded ? undefined : 5).map(({ cause, delays }) => (
               <li key={cause.code} className="space-y-0.5">
                 <p>
                   <span>{cause.name}</span>{" "}
@@ -373,6 +392,19 @@ export function BlockingPanel({
               </li>
             ))}
           </ul>
+          {analysis.delayed.length > 5 && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="h-8 px-0"
+              aria-expanded={delayedExpanded}
+              aria-label={`${toggleLabel(delayedExpanded, analysis.delayed.length)}: Atrasadas por não pagar agora`}
+              onClick={() => setDelayedExpanded(value => !value)}
+            >
+              {toggleLabel(delayedExpanded, analysis.delayed.length)}
+            </Button>
+          )}
         </section>
         <Group
           affected={affected}

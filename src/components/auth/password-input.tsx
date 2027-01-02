@@ -9,6 +9,13 @@ const PasswordInput = React.forwardRef<HTMLInputElement, InputProps>(
   ({ className, ...props }, ref) => {
     const [visible, setVisible] = React.useState(false);
 
+    // A submitted form disables its fields; never bring a revealed password back after that.
+    React.useEffect(() => {
+      if (props.disabled) {
+        setVisible(false);
+      }
+    }, [props.disabled]);
+
     return (
       <div className="relative">
         <Input

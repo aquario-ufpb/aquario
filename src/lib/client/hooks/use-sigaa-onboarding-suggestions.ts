@@ -8,7 +8,7 @@ import { useDisciplinasSemestreAtivo } from "./use-disciplinas-semestre";
 import { useOwnSigaaAcademicState } from "./use-sigaa";
 
 export const useSigaaOnboardingSuggestions = (
-  grade: GradeCurricularResponse | undefined,
+  grade: GradeCurricularResponse | null | undefined,
   activeSemester: string | null,
   sigaaEnabled: boolean
 ) => {

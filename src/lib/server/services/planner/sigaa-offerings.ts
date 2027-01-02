@@ -1,6 +1,7 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import { getContainer } from "@/lib/server/container";
+import { createSingleflight, readPublicSigaaHtml } from "./public-sigaa-read";
 import { createPublicOfferingCache } from "./public-offering-cache";
 import { publicCourseIdSchema, semesterSchema } from "@/lib/shared/planner/types";
 import {
@@ -23,17 +24,19 @@ async function read(response: Response) {
   }
   return html;
 }
-export const getPublicSigaaCourses = unstable_cache(
-  async () => {
-    const response = await fetch(`${ORIGIN}/sigaa/public/curso/lista.jsf?nivel=G`, {
-      signal: AbortSignal.timeout(20000),
-      cache: "no-store",
-    });
-    return parsePublicCourses(await read(response));
-  },
-  ["planner-sigaa-courses-v1"],
+const shareCourseLoad = createSingleflight<ReturnType<typeof parsePublicCourses>>();
+const shareCourseRead = createSingleflight<ReturnType<typeof parsePublicCourses>>();
+const cachedPublicCourses = unstable_cache(
+  () =>
+    shareCourseLoad("courses", async () =>
+      parsePublicCourses(await readPublicSigaaHtml("/sigaa/public/curso/lista.jsf?nivel=G", 20000))
+    ),
+  ["planner-sigaa-courses-v2"],
   { revalidate: 86400 }
 );
+export function getPublicSigaaCourses() {
+  return shareCourseRead("courses", () => cachedPublicCourses());
+}
 
 async function fetchPublicSigaaOfferings(courseId: string, semester: string) {
   publicCourseIdSchema.parse(courseId);
